@@ -36,8 +36,9 @@ is one Supabase Edge Function, for group photos.
 - **Abbie's prizes (from 16 Nov 2026):** a Plushie Accessory every 14 days, Merch every 20, a Plushie
   every 25 and a Group Photo every 50, plus three Group Photos as gifts. Plushies earned before then are kept.
 - **Plushie Journal (Abbie):** the Journal tab. Each plushie gets a polaroid with its photo, name and
-  what animal it is, in the frame, background, tape and font Abbie picks. It can be bought with a
-  Plushie token.
+  what animal it is, in the frame, background, tape and font Abbie picks. It can be bought with
+  Plushie tokens: each is worth £17, so a pricier plushie can take several. She picks how many when
+  adding it, and can change it later. Undoing a purchase gives all of its tokens back.
 - **Group photos:** a Group Photo token turns the plushies into a picture of them all alive together,
   doing whatever Abbie types ("all camping together"). It goes across the top of the journal.
 - Everyone's calories (or minutes studied on the Chinese pass, or reps on Lift weights) are shown under each

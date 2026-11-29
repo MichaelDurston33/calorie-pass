@@ -182,10 +182,16 @@ export function playPass(pass, player, { periods, today }) {
   };
 }
 
+// How many of a prize's tokens have been spent. `spends` is [{ prize, date, tokens }]:
+// one spend can use several tokens (a pricier plushie); older ones used one.
+export function tokensUsed(spends, prizeName) {
+  return spends.filter((s) => s.prize === prizeName).reduce((n, s) => n + (s.tokens ?? 1), 0);
+}
+
 // Tokens left to spend for each prize, in the same order as `prizes`: earned on
-// the pass (from playStreak) minus spent. `spends` is [{ prize, date }].
+// the pass (from playStreak) minus spent.
 export function tokensLeft(prizes, earned, spends = []) {
-  return prizes.map((p, i) => Math.max(0, earned[i] - spends.filter((s) => s.prize === p.name).length));
+  return prizes.map((p, i) => Math.max(0, earned[i] - tokensUsed(spends, p.name)));
 }
 
 // The Hardcore period covering `date`, if there is one.

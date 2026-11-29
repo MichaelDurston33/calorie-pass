@@ -39,6 +39,12 @@ export function fmtDay(date, options = {}) {
   return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", ...options });
 }
 
+// What a number of a prize's tokens are worth: "£51" for three £17 Plushie
+// tokens, or "" for a prize with no `value` (see passes.js).
+export function worth(prize, tokens) {
+  return prize?.value ? `£${(prize.value * tokens).toLocaleString("en-GB")}` : "";
+}
+
 export function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]

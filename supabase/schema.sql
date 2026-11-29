@@ -66,6 +66,11 @@ create table if not exists token_spends (
   created_at timestamptz not null default now()
 );
 
+-- Added later: how many tokens one spend used. A pricier plushie can take
+-- several (a prize's `value` in passes.js), so tokens left = earned - the sum
+-- of these. Everything spent before this column existed used one.
+alter table token_spends add column if not exists tokens int not null default 1 check (tokens between 1 and 50);
+
 -- The Plushie Journal: one polaroid per plushie. The photo is a small JPEG
 -- (resized in the browser to 800x800, roughly 100 KB) kept as text so it goes
 -- through the same code-checked functions as everything else. `style` holds the
@@ -188,7 +193,7 @@ begin
           where w.player_id = p.id
         ),
         'spends', (
-          select coalesce(json_agg(json_build_object('id', s.id, 'prize', s.prize, 'date', s.spent_on)
+          select coalesce(json_agg(json_build_object('id', s.id, 'prize', s.prize, 'date', s.spent_on, 'tokens', s.tokens)
                                    order by s.spent_on, s.id), '[]'::json)
           from token_spends s
           where s.player_id = p.id
@@ -448,16 +453,20 @@ begin
 end;
 $$;
 
--- Replaced by save_journal_entry with p_species below.
+-- Replaced by save_journal_entry with p_species, then p_tokens, below.
 drop function if exists save_journal_entry(text, int, bigint, text, date, text, jsonb, bigint, text);
+drop function if exists save_journal_entry(text, int, bigint, text, date, text, jsonb, bigint, text, text);
 
 -- Add a journal entry (p_entry_id null) or change one. When changing, a null
--- photo keeps the existing one. For a new entry, p_new_token spends a token
--- of that prize for it, or p_spend_id links a token already spent.
+-- photo keeps the existing one. For a new entry, p_new_token spends tokens of
+-- that prize for it, or p_spend_id links tokens already spent. p_tokens is how
+-- many tokens it took (a pricier plushie takes several): for new tokens it's
+-- how many to spend (1 if left out); otherwise it changes the count on the
+-- spend the entry is linked to. Left out, nothing about tokens changes.
 create or replace function save_journal_entry(
   p_code text, p_player_id int, p_entry_id bigint, p_name text, p_date date,
   p_photo text, p_style jsonb, p_spend_id bigint default null, p_new_token text default null,
-  p_species text default null
+  p_species text default null, p_tokens int default null
 )
 returns json
 language plpgsql
@@ -472,15 +481,20 @@ begin
   if p_date > current_date + 1 then
     raise exception 'Date out of range';
   end if;
+  if p_tokens is not null and p_tokens not between 1 and 50 then
+    raise exception 'Between 1 and 50 tokens, please';
+  end if;
 
   if p_entry_id is null then
     if p_photo is null then
       raise exception 'A photo is needed';
     end if;
     if p_new_token is not null then
-      insert into token_spends (player_id, prize, spent_on)
-      values (p_player_id, p_new_token, p_date)
+      insert into token_spends (player_id, prize, spent_on, tokens)
+      values (p_player_id, p_new_token, p_date, coalesce(p_tokens, 1))
       returning id into v_spend_id;
+    elsif v_spend_id is not null and p_tokens is not null then
+      update token_spends set tokens = p_tokens where id = v_spend_id and player_id = p_player_id;
     end if;
     insert into journal_entries (player_id, spend_id, name, species, entry_date, photo, style)
     values (p_player_id, v_spend_id, trim(p_name), nullif(trim(p_species), ''), p_date, p_photo,
@@ -493,6 +507,11 @@ begin
         photo = coalesce(p_photo, photo),
         style = coalesce(p_style, style)
     where id = p_entry_id and player_id = p_player_id;
+    if p_tokens is not null then
+      update token_spends set tokens = p_tokens
+      where player_id = p_player_id
+        and id = (select spend_id from journal_entries where id = p_entry_id and player_id = p_player_id);
+    end if;
   end if;
 
   return get_state(p_code);
@@ -710,7 +729,7 @@ grant execute on function submit_study(text, int, text, date, int) to anon;
 grant execute on function submit_workout(text, int, date, int) to anon;
 grant execute on function spend_token(text, int, text, date) to anon;
 grant execute on function unspend_token(text, int, bigint) to anon;
-grant execute on function save_journal_entry(text, int, bigint, text, date, text, jsonb, bigint, text, text) to anon;
+grant execute on function save_journal_entry(text, int, bigint, text, date, text, jsonb, bigint, text, text, int) to anon;
 grant execute on function delete_journal_entry(text, int, bigint) to anon;
 grant execute on function get_journal_photo(text, bigint) to anon;
 grant execute on function begin_group_photo(text, int, text, text, bigint[], date) to anon;

@@ -77,8 +77,11 @@ What counts as a day depends on the pass (`passDays`):
   get Hardcore Mode and supply the Hardcore goal.
 
 Tokens are worked out as:
-- **tokens left** = earned (from `playStreak`, including any `gift`) − rows in `token_spends` with that prize's
-  `name` (`tokensLeft`).
+- **tokens left** = earned (from `playStreak`, including any `gift`) − the sum of `token_spends.tokens` over the
+  rows with that prize's `name` (`tokensLeft`, `tokensUsed`). A spend can use several tokens: a prize with a
+  `value` (Abbie's Plushie, £17) lets one journal entry take more than one. `save_journal_entry`'s
+  `p_tokens` sets how many, and the client only sends it when the count changes. A missing `tokens` counts
+  as 1.
 
 Consequences:
 - **Prize names are keys.** `token_spends.prize`, journal entries and group photos all refer to a prize by its

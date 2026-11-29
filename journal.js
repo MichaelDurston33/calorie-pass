@@ -14,7 +14,7 @@
 import {
   BACKDROPS, DEFAULT_GROUP_STYLE, DEFAULT_STYLE, FONTS, FRAMES, GROUP_IDEAS, PAGE, SPECIES, TAPES,
 } from "./journal-palette.js";
-import { $, callFunction, escapeHtml, fmtDay, rpc, today } from "./util.js";
+import { $, callFunction, escapeHtml, fmtDay, rpc, today, worth } from "./util.js";
 
 const PHOTO_SIZE = 800;
 const PHOTO_QUALITY = 0.82;
@@ -78,7 +78,10 @@ function journalHtml(player) {
   const thing = prize.toLowerCase();
   const things = (n) => `${n} ${thing}${n === 1 ? "" : "s"}`;
 
-  const tokens = [token, groupToken].filter(Boolean).map((t) => `${t.prize.icon} ${t.left}`);
+  // "🧸 3 (£51) · 📸 2 to spend"
+  const tokens = [token, groupToken]
+    .filter(Boolean)
+    .map((t) => `${t.prize.icon} ${t.left}${worth(t.prize, t.left) ? ` (${worth(t.prize, t.left)})` : ""}`);
   const sub = [entries.length ? things(entries.length) : "", tokens.length ? `${tokens.join(" · ")} to spend` : ""]
     .filter(Boolean);
   const canMake = mine && groupToken?.left > 0 && !group.developing && entries.length > 0;
@@ -368,9 +371,11 @@ function openViewer(id) {
   if (!viewing) return;
   const { player, entry } = viewing;
   const spend = (player.spends ?? []).find((s) => s.id === entry.spendId);
-  const icon = tokenFor(player, ctx.journalFor(player).prize)?.prize.icon ?? "";
+  const prize = tokenFor(player, ctx.journalFor(player).prize)?.prize;
+  // "🧸 Bought with 3 tokens (£51) on 25 Nov 2026"
+  const n = spend?.tokens ?? 1;
   const how = spend
-    ? `${icon} Bought with the token used on ${fmtDay(spend.date, { year: "numeric" })}`
+    ? `${prize?.icon ?? ""} Bought with ${n > 1 ? `${n} tokens` : "a token"}${worth(prize, n) ? ` (${worth(prize, n)})` : ""} on ${fmtDay(spend.date, { year: "numeric" })}`
     : `Added for ${fmtDay(entry.date, { year: "numeric" })}`;
 
   $("j-viewer").innerHTML = `
@@ -524,6 +529,10 @@ function buildEditor() {
           <label for="j-token">Token</label>
           <select id="j-token"></select>
         </div>
+        <div id="j-count-row" class="j-row j-token-row">
+          <label for="j-count">How many tokens? <span class="optional">(more for a pricier one)</span></label>
+          <select id="j-count"></select>
+        </div>
         <p class="error" id="j-error"></p>
         <button type="submit" id="j-save">Save to journal</button>
       </div>
@@ -534,6 +543,7 @@ function buildEditor() {
   });
   $("j-form").addEventListener("input", updatePreview);
   $("j-form").addEventListener("submit", saveEntry);
+  $("j-token").addEventListener("change", updateCount);
   $("j-photo").addEventListener("change", async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -578,9 +588,11 @@ export function openEditor(playerId, { entry = null, group = null, token = null 
     if (input) input.checked = true;
   }
 
-  // Which token this was bought with. Only asked for new entries.
+  // Which token this was bought with. Only asked for new entries. How many
+  // tokens it took can be set for a new entry, or changed later.
   $("j-token-row").hidden = Boolean(entry || group);
   if (!entry && !group) $("j-token").innerHTML = tokenOptions(player, prize, token);
+  updateCount();
 
   updatePreview();
   $("j-editor").showModal();
@@ -603,13 +615,42 @@ function tokenOptions(player, prize, preferred) {
   const unlinked = token.spends.filter((s) => !inJournal.has(s.id)).reverse();
 
   const options = [
-    ...unlinked.map((s) => ({ value: String(s.id), text: `${icon} The token used on ${fmtDay(s.date)}` })),
-    ...(token.left ? [{ value: "new", text: `${icon} Use a new token (${token.left} left)` }] : []),
+    ...unlinked.map((s) => {
+      const n = s.tokens ?? 1;
+      return { value: String(s.id), text: `${icon} The ${n > 1 ? `${n} tokens` : "token"} used on ${fmtDay(s.date)}` };
+    }),
+    ...(token.left ? [{ value: "new", text: `${icon} Use new tokens (${token.left} left)` }] : []),
     { value: "", text: "No token" },
   ];
   const chosen = preferred === "new" && token.left ? "new" : options[0].value;
   return options
     .map((o) => `<option value="${escapeHtml(o.value)}"${o.value === chosen ? " selected" : ""}>${escapeHtml(o.text)}</option>`)
+    .join("");
+}
+
+// The "how many tokens?" picker, from 1 up to what can be spent, each with its
+// worth ("3 tokens · £51"). New tokens go up to those left; tokens already
+// spent on this entry keep their count, and can grow by those left. It's
+// hidden for "No token" and group photos.
+function updateCount() {
+  const { player, entry, group } = draft;
+  const token = !group && tokenFor(player, ctx.journalFor(player).prize);
+  const choice = $("j-token").value;
+  let spend = null;
+  let max = 0;
+  if (token && entry) spend = token.spends.find((s) => s.id === entry.spendId);
+  else if (token && choice === "new") max = token.left;
+  else if (token && /^\d+$/.test(choice)) spend = token.spends.find((s) => s.id === Number(choice));
+  const now = spend ? spend.tokens ?? 1 : 1;
+  if (spend) max = now + token.left;
+
+  draft.tokensWere = now; // only a change is sent when saving
+  $("j-count-row").hidden = max < 1;
+  $("j-count").innerHTML = Array.from({ length: max }, (_, i) => i + 1)
+    .map((n) => {
+      const text = [`${n} ${n === 1 ? "token" : "tokens"}`, worth(token.prize, n)].filter(Boolean).join(" · ");
+      return `<option value="${n}"${n === now ? " selected" : ""}>${escapeHtml(text)}</option>`;
+    })
     .join("");
 }
 
@@ -655,6 +696,7 @@ async function saveEntry(e) {
   e.preventDefault();
   const { player, entry, group, photo, style } = draft;
   const token = $("j-token").value;
+  const tokens = $("j-count-row").hidden ? null : Number($("j-count").value);
   $("j-save").disabled = true;
   $("j-error").textContent = "";
   const before = new Set((player.journal ?? []).map((x) => x.id));
@@ -680,6 +722,8 @@ async function saveEntry(e) {
           p_spend_id: !entry && /^\d+$/.test(token) ? Number(token) : null,
           p_new_token: !entry && token === "new" ? ctx.journalFor(player).prize : null,
           p_species: $("j-species").value.trim().toLowerCase() || null,
+          // How many tokens it took, sent only when that changes (1 is the default).
+          ...(tokens && tokens !== draft.tokensWere && { p_tokens: tokens }),
         });
 
     // Show the new photo straight away instead of downloading it again.

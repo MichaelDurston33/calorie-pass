@@ -36,6 +36,9 @@
 // earned before, list the changes (a prize with no entry yet isn't running):
 //   every: [{ days: 14 }, { from: "2026-11-16", days: 25 }]
 // `gift: 1` starts someone off with one token of that prize.
+// `value: 17` says one token of that prize is worth £17. The page shows what
+// tokens are worth, and a journal entry can be bought with several of them
+// (a pricier plushie takes more than one).
 // A prize's name is how its spent tokens are found, so give each of a person's
 // prizes a different name (across all their passes), and don't rename one
 // that's been spent.
@@ -94,7 +97,8 @@ export const PASSES = {
       prizes: [
         { every: [{ from: "2026-11-16", days: 14 }], name: "Plushie Accessory", icon: "🎀" },
         { every: 20, name: "Merch", icon: "👕" },
-        { every: [{ days: 14 }, { from: "2026-11-16", days: 25 }], name: "Plushie", icon: "🧸" },
+        // Each Plushie token is worth £17, so a pricier plushie can take several.
+        { every: [{ days: 14 }, { from: "2026-11-16", days: 25 }], name: "Plushie", icon: "🧸", value: 17 },
         { every: [{ from: "2026-11-16", days: 50 }], name: "Group Photo!", icon: "📸", gift: 3 },
       ],
       journal: { prize: "Plushie", groupPrize: "Group Photo!", title: "Plushie Journal" },

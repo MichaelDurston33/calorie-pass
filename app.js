@@ -1,6 +1,6 @@
 import { FREEZE_EVERY, PASSES, STUDY_TOOLS, TIMELINE_LENGTH } from "./passes.js";
-import { addDays, goalOn, hardcorePeriodOn, isCaloriePass, netCalories, playPass, pomodoros, prizesAt, stepKcal, studyDays, studyOn, tokensLeft, unlocksAt } from "./rules.js";
-import { $, escapeHtml, fmtDay, rpc, today } from "./util.js";
+import { addDays, goalOn, hardcorePeriodOn, isCaloriePass, netCalories, playPass, pomodoros, prizesAt, stepKcal, studyDays, studyOn, tokensLeft, tokensUsed, unlocksAt } from "./rules.js";
+import { $, escapeHtml, fmtDay, rpc, today, worth } from "./util.js";
 import { initJournal, openEditor, openGroupMaker, renderJournal } from "./journal.js";
 
 const CODE_KEY = "calorie-pass-code";
@@ -260,6 +260,7 @@ function tokensFor(player, day = today()) {
       prize,
       earned: earned[i],
       left: left[i],
+      used: tokensUsed(spends, prize.name), // one spend can use several tokens
       spends: spends.filter((s) => s.prize === prize.name),
     }));
   });
@@ -556,7 +557,8 @@ function renderFooter(streak, prizes, upcoming, tokens, mine) {
 
   const chips = tokens
     .map(({ prize, left, earned }) => {
-      const label = `${prize.name}: ${left} ${left === 1 ? "token" : "tokens"} to spend (${earned} earned)`;
+      const value = worth(prize, left);
+      const label = `${prize.name}: ${left} ${left === 1 ? "token" : "tokens"} to spend${value ? `, worth ${value}` : ""} (${earned} earned)`;
       const inner = `<span aria-hidden="true">${escapeHtml(prize.icon)}</span><strong>${left}</strong>`;
       const cls = `token${left ? " has-left" : ""}`;
       return mine
@@ -592,7 +594,7 @@ function renderTokenSheet(message = "") {
   const me = players.find((p) => isMe(p));
   const token = me && tokensFor(me).find((t) => t.prize.name === tokenPrize);
   if (!token) return $("token-dialog").close();
-  const { prize, left, earned, spends } = token;
+  const { prize, left, earned, used, spends } = token;
   const journal = journalFor(me);
   const forJournal = journal?.prize === prize.name;
   const forGroup = journal?.groupPrize === prize.name;
@@ -609,8 +611,8 @@ function renderTokenSheet(message = "") {
     .map(
       (s) => `
         <li>
-          <span>${escapeHtml(fmtDay(s.date, { year: "numeric" }))}${named.has(s.id) ? ` · <strong>${escapeHtml(named.get(s.id))}</strong>` : ""}</span>
-          <button class="link" type="button" data-unspend="${s.id}">Undo</button>
+          <span>${escapeHtml(fmtDay(s.date, { year: "numeric" }))}${named.has(s.id) ? ` · <strong>${escapeHtml(named.get(s.id))}</strong>` : ""}${spendWords(prize, s) ? ` · ${escapeHtml(spendWords(prize, s))}` : ""}</span>
+          <button class="link" type="button" data-unspend="${s.id}" data-tokens="${s.tokens ?? 1}">Undo</button>
         </li>`
     )
     .join("");
@@ -621,7 +623,7 @@ function renderTokenSheet(message = "") {
     actions = `<button class="token-use" type="button" data-use="group">📸 Make a group photo</button>`;
   else if (forJournal)
     actions = `
-      <button class="token-use" type="button" data-use="journal">＋ Use one for a new ${escapeHtml(thing)}</button>
+      <button class="token-use" type="button" data-use="journal">＋ Spend on a new ${escapeHtml(thing)}</button>
       <button class="link" type="button" data-use="plain">Use one without a journal entry</button>`;
   // The name as written, so "Trip to China" keeps its capital C.
   else actions = `<button class="token-use" type="button" data-use="plain">Use a ${escapeHtml(prize.name)} token</button>`;
@@ -631,7 +633,7 @@ function renderTokenSheet(message = "") {
       <h2>${escapeHtml(`${prize.icon} ${prize.name} tokens`)}</h2>
       <button class="sheet-close" type="button" data-close aria-label="Close">✕</button>
     </div>
-    <p class="token-count"><strong>${left}</strong> to spend <span class="muted">· ${earned} earned${escapeHtml(gift)} · ${spends.length} used</span></p>
+    <p class="token-count"><strong>${left}</strong> to spend${worth(prize, left) ? ` (${escapeHtml(worth(prize, left))})` : ""} <span class="muted">· ${earned} earned${escapeHtml(gift)} · ${used} used</span></p>
     ${message ? `<p class="token-msg">${escapeHtml(message)}</p>` : ""}
     <div class="token-actions">${actions}</div>
     <h3>Used</h3>
@@ -660,7 +662,9 @@ $("token-dialog").addEventListener("click", async (e) => {
       show();
       renderTokenSheet("Token used. Enjoy! 🎉");
     } else if (unspend) {
-      if (!confirm("Undo this one? It goes back to your tokens to spend.")) return;
+      const n = Number(unspend.dataset.tokens);
+      const ask = n > 1 ? `Undo this? Its ${n} tokens go back to your tokens to spend.` : "Undo this one? It goes back to your tokens to spend.";
+      if (!confirm(ask)) return;
       setState(await rpc("unspend_token", { p_code: code, p_player_id: Number(myId), p_spend_id: Number(unspend.dataset.unspend) }));
       show();
       renderTokenSheet("Undone: it's back with your tokens to spend.");
@@ -670,6 +674,12 @@ $("token-dialog").addEventListener("click", async (e) => {
     if (use) use.disabled = false;
   }
 });
+
+// What one spend used, when it's worth saying: "3 tokens · £51", or "£17".
+function spendWords(prize, spend) {
+  const n = spend.tokens ?? 1;
+  return [n > 1 && `${n} tokens`, worth(prize, n)].filter(Boolean).join(" · ");
+}
 
 // The opt-in card. Hidden while Hardcore Mode is on (the banner takes over).
 function renderHardcoreCard(me, day, period) {
