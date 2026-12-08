@@ -44,11 +44,19 @@ const sendTest = () => callFunction("notify", { code: ctx.code(), kind: "test", 
 
 let resaved = false; // re-saved once per visit, so it follows "Not you?"
 
+// Whether a subscription was made with the current VAPID key.
+function sameKey(sub) {
+  const key = sub.options?.applicationServerKey;
+  if (!key) return true; // can't tell, so trust it
+  const now = fromBase64Url(VAPID_PUBLIC_KEY);
+  const was = new Uint8Array(key);
+  return was.length === now.length && was.every((b, i) => b === now[i]);
+}
+
 // Draws the card. Called whenever the pass view is shown.
 export async function renderNotifications(message = "") {
   const card = $("notify");
   card.hidden = false;
-  const note = message ? `<p class="notify-msg">${escapeHtml(message)}</p>` : "";
   const intro = `<h2>🔔 Notifications</h2>`;
 
   if (!supported) {
@@ -62,11 +70,20 @@ export async function renderNotifications(message = "") {
     return;
   }
 
-  const sub = await currentSubscription().catch(() => null);
+  let sub = await currentSubscription().catch(() => null);
+  // Signed up with an older key (the keys were replaced): that sign-up can't
+  // receive anything now, so drop it and ask for a fresh one.
+  if (sub && !sameKey(sub)) {
+    await rpc("delete_push_subscription", { p_code: ctx.code(), p_endpoint: sub.endpoint }).catch(() => {});
+    await sub.unsubscribe().catch(() => {});
+    sub = null;
+    message ||= "Notifications were updated: please turn them on again.";
+  }
   if (sub && !resaved) {
     resaved = true;
     save(sub).catch(() => {});
   }
+  const note = message ? `<p class="notify-msg">${escapeHtml(message)}</p>` : "";
   card.innerHTML = sub
     ? `${intro}
        <p>On for this device.</p>

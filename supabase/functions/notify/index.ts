@@ -22,7 +22,7 @@
 
 const SUPABASE_URL = "https://trgjhvsfeoidurgmrhai.supabase.co";
 const PUBLISHABLE_KEY = "sb_publishable_7tQM6QXV7vu01lBVQnnD2Q_tSMJKecT";
-const VAPID_PUBLIC_KEY = "BLVaZAElfytdvms0frkhfTyc2nLiZG4e-TgqbaFxC_pDkrxRwQxQcSC0o8R9yWC4MMhN-0mSW63W_q1sxDOc2pg";
+const VAPID_PUBLIC_KEY = "BIKop6h9TAxOaPJ6SuTmAFoY1scou_JVnjc2UtEcZjggXdktsVfbmcpzfzhIpSqYtUIDMK7x_4St1Dd_mCzwtUc";
 // Push services ask who's sending; the site's address says so without anyone's email.
 const VAPID_SUBJECT = "https://michaeldurston33.github.io/calorie-pass/";
 const SITE = "https://michaeldurston33.github.io/calorie-pass/";

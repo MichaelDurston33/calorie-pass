@@ -10,4 +10,4 @@ export const SUPABASE_ANON_KEY = "sb_publishable_7tQM6QXV7vu01lBVQnnD2Q_tSMJKecT
 
 // The public half of the push notification keys (see notifications.js). Also
 // meant to be public; its private half is the Supabase secret VAPID_PRIVATE_KEY.
-export const VAPID_PUBLIC_KEY = "BLVaZAElfytdvms0frkhfTyc2nLiZG4e-TgqbaFxC_pDkrxRwQxQcSC0o8R9yWC4MMhN-0mSW63W_q1sxDOc2pg";
+export const VAPID_PUBLIC_KEY = "BIKop6h9TAxOaPJ6SuTmAFoY1scou_JVnjc2UtEcZjggXdktsVfbmcpzfzhIpSqYtUIDMK7x_4St1Dd_mCzwtUc";
