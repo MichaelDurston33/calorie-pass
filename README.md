@@ -30,6 +30,11 @@ is one Supabase Edge Function, for group photos.
   you." If it held, he's asleep: "You have kept your streak. Bee Jim remains asleep. You are safe for now."
   He only judges finished days, up to yesterday, because today isn't over: a part-day sync can make today
   look over goal in Hardcore until the rest of its steps arrive. He doesn't appear on the Journal tab.
+- **Notifications:** turn them on per phone or computer with the 🔔 card at the bottom of the pass (on an
+  iPhone, only from the Home Screen app). You get a 9pm reminder for anything still to do that day
+  (Michael's reading and HSK pomodoros, Abbie's reps), a nudge when the other person wants to start
+  Hardcore Mode, word when a group photo is ready, and cheers from each other: the 💪 button under the other
+  person's calorie timeline.
 - Prizes you've earned are kept after a reset, and you earn them again as you climb back up.
 - **Tokens:** each prize earned is a token to spend. Tap your token count at the bottom of your pass
   to use one (it's saved with the date) or undo one used by mistake.

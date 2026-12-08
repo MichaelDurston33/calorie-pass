@@ -157,6 +157,21 @@ Not everything goes through this site, so keep these signatures stable or update
   leaves out `bg` and `border` to match the card. The journal page's colours
   are `--j-*` variables taken from `PAGE`.
 
+### Push notifications
+
+- `notifications.js` draws the 🔔 card. It registers `sw.js`, a push-only service worker with **no fetch
+  handler**, so it never caches the site. It subscribes with `VAPID_PUBLIC_KEY` from `config.js` and saves the
+  subscription with `save_push_subscription`, which is re-saved on each visit so it follows "Not you?".
+- `supabase/functions/notify` sends the notifications. It encrypts each push itself (RFC 8291 aes128gcm, Web
+  Crypto only) and signs with the Supabase secret `VAPID_PRIVATE_KEY`. It checks the code via `get_state`.
+  The `kind`s are `test`, `nudge` (the 💪 button, from the page), and `hardcore`, `group-photo` and `evening`.
+  The last three come from the database through `send_notification`, which uses pg_net and is revoked from
+  anon; `set_hardcore_optin` and `finish_group_photo` call it. pg_cron runs `evening` at 20:00 and 21:00 UTC,
+  and the function only acts at 21:00 UK time. Its `EVENING` checks duplicate what `passes.js` needs, so keep
+  them in step.
+- A push answered with 404 or 410 deletes that subscription.
+- Deployed like group-photo: paste into the dashboard as function `notify`, with JWT verification off.
+
 ### Photos are text in Postgres
 
 - The browser crops journal photos square and shrinks them (`shrinkPhoto`: 800px JPEG data URL), then saves

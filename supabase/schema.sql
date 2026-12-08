@@ -123,6 +123,18 @@ create table if not exists workouts (
   unique (player_id, workout_date)
 );
 
+-- Phones and computers that turned notifications on ("Turn on notifications"
+-- on the page). Each is a Web Push subscription: where to send (endpoint) and
+-- the keys to encrypt for it. The notify Edge Function sends to these.
+create table if not exists push_subscriptions (
+  id bigserial primary key,
+  player_id int not null references players(id) on delete cascade,
+  endpoint text not null unique check (length(endpoint) between 10 and 1000),
+  p256dh text not null check (length(p256dh) between 10 and 200),
+  auth text not null check (length(auth) between 10 and 100),
+  created_at timestamptz not null default now()
+);
+
 -- ---------- Lock everything down ----------
 -- RLS on with no policies = the website can't touch these tables directly.
 -- All access goes through the functions below, which check the access code.
@@ -137,8 +149,46 @@ alter table token_spends enable row level security;
 alter table journal_entries enable row level security;
 alter table group_photos enable row level security;
 alter table workouts enable row level security;
+alter table push_subscriptions enable row level security;
+
+-- ---------- Notifications: the database's side ----------
+-- pg_net lets the database call the notify Edge Function, and pg_cron runs
+-- the evening reminders. Both are Supabase extensions; if they can't be
+-- turned on here, the rest of this file still runs (turn them on under
+-- Database > Extensions instead) and notifications just don't get sent.
+do $$
+begin
+  create extension if not exists pg_net;
+  create extension if not exists pg_cron;
+exception when others then
+  raise notice 'Notifications: couldn''t turn on pg_net/pg_cron here (%). Turn them on under Database > Extensions.', sqlerrm;
+end;
+$$;
 
 -- ---------- Functions ----------
+
+-- Asks the notify Edge Function to send a notification (see
+-- supabase/functions/notify). It goes after this transaction commits, so the
+-- function sees what just changed. Never lets a notification break whatever
+-- sent it. Only the database's own functions can call this.
+create or replace function send_notification(p_kind text, p_player_id int)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform net.http_post(
+    url := 'https://trgjhvsfeoidurgmrhai.supabase.co/functions/v1/notify',
+    body := jsonb_build_object('code', (select value from settings where key = 'access_code'),
+                               'kind', p_kind, 'playerId', p_player_id),
+    headers := jsonb_build_object('Content-Type', 'application/json',
+                                  'apikey', 'sb_publishable_7tQM6QXV7vu01lBVQnnD2Q_tSMJKecT')
+  );
+exception when others then
+  raise notice 'Notification not sent: %', sqlerrm;
+end;
+$$;
 
 create or replace function check_code(p_code text)
 returns void
@@ -413,6 +463,11 @@ begin
     delete from hardcore_optins where true; -- "where true": some setups refuse a bare DELETE
   end if;
 
+  -- Tell the others: "wants to start Hardcore Mode!", or that it's started.
+  if p_opt_in then
+    perform send_notification('hardcore', p_player_id);
+  end if;
+
   return get_state(p_code);
 end;
 $$;
@@ -639,6 +694,8 @@ begin
   set status = 'done', photo = p_photo, spend_id = v_spend_id, shown_at = now(), error = null
   where id = p_id;
 
+  perform send_notification('group-photo', v_photo.player_id); -- "Your group photo is ready!"
+
   return json_build_object('id', p_id);
 end;
 $$;
@@ -719,6 +776,65 @@ begin
 end;
 $$;
 
+-- ---------- Notifications ----------
+
+-- Remembers a device that turned notifications on, for whoever is using it.
+-- Saving the same device again (it's re-saved each time the page opens)
+-- updates it, e.g. after "Not you?".
+create or replace function save_push_subscription(p_code text, p_player_id int, p_endpoint text, p_p256dh text, p_auth text)
+returns json
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform check_code(p_code);
+  if not exists (select 1 from players where id = p_player_id) then
+    raise exception 'Unknown player';
+  end if;
+  if p_endpoint is null or p_endpoint !~ '^https://' then
+    raise exception 'Not a push address';
+  end if;
+  insert into push_subscriptions (player_id, endpoint, p256dh, auth)
+  values (p_player_id, p_endpoint, p_p256dh, p_auth)
+  on conflict (endpoint) do update set player_id = excluded.player_id, p256dh = excluded.p256dh, auth = excluded.auth;
+  return json_build_object('ok', true);
+end;
+$$;
+
+-- Forgets a device: notifications turned off on it, or (from the notify
+-- function) the push service says it's gone.
+create or replace function delete_push_subscription(p_code text, p_endpoint text)
+returns json
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform check_code(p_code);
+  delete from push_subscriptions where endpoint = p_endpoint;
+  return json_build_object('ok', true);
+end;
+$$;
+
+-- The devices to send to, for the notify function: [{ playerId, endpoint, p256dh, auth }].
+create or replace function get_push_subscriptions(p_code text, p_player_ids int[])
+returns json
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform check_code(p_code);
+  return (
+    select coalesce(json_agg(json_build_object('playerId', s.player_id, 'endpoint', s.endpoint,
+                                               'p256dh', s.p256dh, 'auth', s.auth) order by s.id), '[]'::json)
+    from push_subscriptions s
+    where s.player_id = any(p_player_ids)
+  );
+end;
+$$;
+
 -- Only these functions are callable from the website.
 revoke execute on function check_code(text) from public, anon, authenticated;
 grant execute on function get_state(text) to anon;
@@ -739,6 +855,21 @@ grant execute on function save_group_photo(text, int, bigint, text, date, jsonb)
 grant execute on function show_group_photo(text, int, bigint) to anon;
 grant execute on function delete_group_photo(text, int, bigint) to anon;
 grant execute on function get_group_photo(text, bigint) to anon;
+grant execute on function save_push_subscription(text, int, text, text, text) to anon;
+grant execute on function delete_push_subscription(text, text) to anon;
+grant execute on function get_push_subscriptions(text, int[]) to anon;
+revoke execute on function send_notification(text, int) from public, anon, authenticated;
+
+-- The evening reminders: at 20:00 and 21:00 UTC every day, so one of them is
+-- 21:00 UK time whether or not it's summer time (the notify function only acts
+-- at 21:00 UK). Re-running this file just updates the schedule.
+do $$
+begin
+  perform cron.schedule('calorie-pass-evening', '0 20,21 * * *', $cron$ select send_notification('evening', null) $cron$);
+exception when others then
+  raise notice 'Notifications: couldn''t schedule the evening reminders (%). Is pg_cron turned on?', sqlerrm;
+end;
+$$;
 
 -- ---------- Seed data ----------
 -- Names must match the keys in passes.js.

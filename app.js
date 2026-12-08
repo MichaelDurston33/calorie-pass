@@ -1,7 +1,8 @@
 import { FREEZE_EVERY, PASSES, STUDY_TOOLS, TIMELINE_LENGTH } from "./passes.js";
 import { addDays, goalOn, hardcorePeriodOn, isCaloriePass, netCalories, playPass, pomodoros, prizesAt, stepKcal, studyDays, studyOn, tokensLeft, tokensUsed, unlocksAt } from "./rules.js";
-import { $, escapeHtml, fmtDay, rpc, today, worth } from "./util.js";
+import { $, callFunction, escapeHtml, fmtDay, rpc, today, worth } from "./util.js";
 import { initJournal, openEditor, openGroupMaker, renderJournal } from "./journal.js";
+import { initNotifications, renderNotifications } from "./notifications.js";
 
 const CODE_KEY = "calorie-pass-code";
 const PLAYER_KEY = "calorie-pass-player";
@@ -128,6 +129,7 @@ function showMain(me) {
     // Bee Jim only visits while Hardcore Mode is on, and, like the Hardcore
     // frame, stays off the journal.
     if (period) showBeeJim(me, day);
+    renderNotifications();
   }
 }
 
@@ -362,6 +364,7 @@ function renderPass(player, pass, day, first) {
         <button class="scroll-btn" type="button" data-dir="1" aria-label="Scroll forward">›</button>
       </div>
       ${renderFooter(streak, pass.prizes, upcoming, tokensFor(player, day).filter((t) => t.pass === pass), isMe(player))}
+      ${first && !isMe(player) && isCaloriePass(pass) ? renderNudge(player) : ""}
     </div>`;
 }
 
@@ -846,7 +849,37 @@ $("passes").addEventListener("submit", async (e) => {
   }
 });
 
+// On someone else's card: a button that sends them an encouraging notification
+// from you (the notify function picks the words).
+function renderNudge(player) {
+  return `
+    <div class="nudge">
+      <button type="button" data-nudge="${player.id}" data-name="${escapeHtml(player.name)}">💪 Remind ${escapeHtml(player.name)} to stick to the calories!</button>
+      <span class="nudge-msg" role="status"></span>
+    </div>`;
+}
+
+async function sendNudge(button) {
+  const msg = button.parentElement.querySelector(".nudge-msg");
+  const name = button.dataset.name;
+  button.disabled = true;
+  try {
+    const { sent, devices } = await callFunction("notify", { code, kind: "nudge", playerId: Number(myId), to: Number(button.dataset.nudge) });
+    msg.textContent = sent
+      ? `Sent to ${name}! 💪`
+      : devices
+      ? `Couldn't reach ${name}'s phone. Try again later.`
+      : `${name} hasn't turned on notifications yet.`;
+  } catch (err) {
+    msg.textContent = `Couldn't send: ${err.message}`;
+  }
+  // A minute before the next one, so it stays a cheer and not a nag.
+  setTimeout(() => (button.disabled = false), 60_000);
+}
+
 $("passes").addEventListener("click", (e) => {
+  const nudge = e.target.closest("[data-nudge]");
+  if (nudge) return sendNudge(nudge);
   const token = e.target.closest("[data-token]");
   if (token) return openTokenSheet(token.dataset.token);
   const button = e.target.closest(".scroll-btn");
@@ -872,6 +905,8 @@ for (const strip of document.querySelectorAll(".hc-top span, .hc-bottom span")) 
 for (const strip of document.querySelectorAll(".hc-left span, .hc-right span")) {
   strip.textContent = "🐝\n🧟\n".repeat(60);
 }
+
+initNotifications({ code: () => code, myId: () => myId });
 
 initJournal({
   code: () => code,

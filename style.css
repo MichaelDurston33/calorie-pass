@@ -556,6 +556,39 @@ body.hardcore .hc-frame {
 button.token { cursor: pointer; }
 button.token::after { content: "›"; margin-left: 2px; opacity: 0.6; }
 
+/* ---------- Notifications ---------- */
+
+.notify-card h2 { margin: 0; }
+.notify-card p { margin: 0; }
+.notify-actions { display: flex; align-items: center; gap: 16px; }
+.notify-on,
+.nudge button {
+  justify-self: start;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.notify-msg { color: var(--accent); font-weight: 600; }
+
+/* The 💪 button under someone else's calorie timeline. */
+.nudge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 10px;
+}
+.nudge button {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--pass-ink); /* the card's dark colour, so white text stays easy to read */
+  border-color: var(--pass-ink);
+  font-size: 0.9rem;
+}
+.nudge-msg { font-size: 0.85rem; color: var(--pass-ink); font-weight: 600; }
+
 /* ---------- Bee Jim's daily visit ---------- */
 /* The painting on its own over a dark backdrop, with one button under it. */
 .bee-jim {
