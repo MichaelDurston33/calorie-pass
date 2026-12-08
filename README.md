@@ -12,8 +12,10 @@ is one Supabase Edge Function, for group photos.
 - **Bee Jim Hardcore Mode:** once you've both opted in, it's on for 7 days, starting that day.
   Logging more than your goal during it also sends your streak back to 0. It only affects calorie passes.
 - **Michael's Chinese pass:** a second timeline on Michael's card (📚 Chinese), with its own streak, separate
-  from his calories. From 20 Nov 2026 a day counts once he's finished both a 25-minute reading session on
-  the e-reader and a 25-minute HSK pomodoro. Before then, the e-reader session alone counted (from 11 Nov).
+  from his calories. **From 8 Dec 2026, a 🎲 picks one each day**: either a 25-minute reading session on the
+  e-reader or a 25-minute HSK pomodoro, and only that one is needed. The pick is worked out from the date, so
+  it's the same on every device and never changes, and the card shows "🎲 Today's pick". From 20 Nov to 7 Dec,
+  each day needed both; from 11 Nov, the e-reader session alone.
   Its prizes: £100 at day 7 of a streak, then another £100 every 14 days after that (days 21, 35, 49, ...),
   and a trip to China at day 100. It has its own streak freezes too.
 - **Pomodoro bank (Chinese pass, from 21 Nov 2026):** every extra pomodoro done on a day (a second reading
@@ -25,6 +27,9 @@ is one Supabase Edge Function, for group photos.
   its own streak, separate from her calories. A day counts once she logs how many reps she did, in the box on
   that timeline. She can log today, or yesterday the next morning if she forgot, and logging a day again
   replaces its reps. It has no prizes, but it has its own streak freezes.
+- **Abbie's Take tablets pass (from 8 Dec 2026):** a third timeline on her card (💊 Take tablets). A day counts
+  once she taps the pill-shaped "Take today's tablets" button. There's an Undo for a mistaken tap, and
+  "Forgot yesterday? Tick it off" for the next morning. No prizes, its own streak freezes.
 - **Bee Jim's daily visit:** while Bee Jim Hardcore Mode is on, the first time the app opens each day (on
   each phone or computer), Bee Jim appears. The rest of the time he stays away. If your calorie streak has broken, he's awake: "You have broken your streak. Bee Jim is coming for
   you." If it held, he's asleep: "You have kept your streak. Bee Jim remains asleep. You are safe for now."

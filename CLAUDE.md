@@ -73,8 +73,14 @@ What counts as a day depends on the pass (`passDays`):
 - **A workout pass** (`workout: true` in `passes.js`, Abbie's Lift weights) counts each day with a row in
   `workouts` (`{ date, reps }`, one per player per day). Unlike the other kinds, it's logged on the site itself:
   the owner's lane has a reps box (`renderWorkoutForm`) that calls `submit_workout` for today or yesterday.
-  `isCaloriePass` in `rules.js` tells calorie passes apart from study and workout passes; only calorie passes
-  get Hardcore Mode and supply the Hardcore goal.
+- **A check-in pass** (`checkin: "tablets"`, Abbie's Take tablets) counts each day with a row in `checkins` of
+  that `kind`. The owner ticks it off with the pill button (`renderCheckin`), which calls `submit_checkin`
+  (`p_done` false unticks) for today or yesterday.
+- `isCaloriePass` in `rules.js` tells calorie passes apart from study, workout and check-in passes; only
+  calorie passes get Hardcore Mode and supply the Hardcore goal.
+- **Daily pick:** a study setting with `pick` instead of `needs` (Michael's Chinese pass, from 8 Dec 2026) needs
+  one tool a day, chosen by `dailyPick` (an FNV hash of the date, so it's deterministic). The `notify`
+  function's evening reminder has its own copy of `dailyPick`, so keep the two identical.
 
 Tokens are worked out as:
 - **tokens left** = earned (from `playStreak`, including any `gift`) − the sum of `token_spends.tokens` over the

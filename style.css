@@ -556,6 +556,42 @@ body.hardcore .hc-frame {
 button.token { cursor: pointer; }
 button.token::after { content: "›"; margin-left: 2px; opacity: 0.6; }
 
+/* ---------- Check-in passes (Abbie's tablets) ---------- */
+/* A capsule: a coloured cap holding the emoji, and a white body with the words. */
+
+.checkin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 0 0 8px;
+}
+.pill-btn {
+  display: inline-flex;
+  align-items: stretch;
+  padding: 0;
+  border: 2px solid var(--pass-node);
+  border-radius: 999px;
+  overflow: hidden;
+  background: #fff;
+  color: var(--pass-ink);
+  font-weight: 700;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--pass-node) 40%, transparent);
+}
+button.pill-btn { cursor: pointer; }
+button.pill-btn:active { transform: translateY(1px); box-shadow: none; }
+.pill-cap {
+  display: grid;
+  place-items: center;
+  padding: 8px 12px 8px 16px;
+  background: var(--pass-node);
+  font-size: 1.05rem;
+}
+.pill-label { padding: 9px 18px 9px 12px; font-size: 0.95rem; }
+.pill-btn.done .pill-label { background: color-mix(in srgb, var(--pass-node) 18%, #fff); }
+.checkin .error { flex-basis: 100%; min-height: 0; margin: 0; font-size: 0.85rem; }
+.checkin .error:empty { display: none; }
+
 /* ---------- Notifications ---------- */
 
 .notify-card h2 { margin: 0; }

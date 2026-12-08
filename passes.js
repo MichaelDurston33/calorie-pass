@@ -15,12 +15,19 @@
 //   To change what's needed from a given day without affecting earlier days,
 //   list the changes:
 //     study: [{ needs: { ereader: 25 } }, { from: "2026-12-01", needs: { ereader: 25, hsk: 25 } }]
+//   `pick` instead of `needs` makes each day need just one of the tools,
+//   chosen at random but the same for everyone that day:
+//     { from: "2026-12-08", pick: { ereader: 25, hsk: 25 } }
 //   The tools are in STUDY_TOOLS below. Bee Jim Hardcore Mode doesn't apply to
 //   study passes.
 // - `workout: true` makes it a workout pass instead: a day counts once its reps
 //   are logged in the box on that pass's timeline (today's, or yesterday's the
 //   next morning). Any number of reps counts; they're the proof it was done.
 //   Bee Jim Hardcore Mode doesn't apply to workout passes.
+// - `checkin: "tablets"` makes it a check-in pass: a day counts once it's
+//   ticked off with the pill-shaped button on that timeline (today, or
+//   yesterday the next morning). The name keeps different check-ins apart.
+//   Hardcore Mode doesn't apply to these either.
 // - `bank: { from: "2026-11-21" }` gives a study pass a pomodoro bank from that
 //   day: each pomodoro beyond the one a tool needs that day is saved, and a
 //   later day missing that tool's pomodoro uses a saved one automatically (and
@@ -117,6 +124,20 @@ export const PASSES = {
       },
       prizes: [],
     },
+    {
+      // Taking her tablets each day (from 8 Dec 2026), ticked off with the pill
+      // button on this timeline. No prizes, just the streak.
+      title: "Take tablets",
+      emoji: "💊",
+      checkin: "tablets",
+      // Lavender, a calm third colour beside the lime, teal and coral
+      colors: {
+        ink: "#5a3f8c",
+        line: "#9d84d6",
+        node: "#8a6fcc",
+      },
+      prizes: [],
+    },
   ],
 
   Michael: [
@@ -145,6 +166,9 @@ export const PASSES = {
       study: [
         { needs: { ereader: 25 } },
         { from: "2026-11-20", needs: { ereader: 25, hsk: 25 } },
+        // Both every day was too much: from 8 Dec 2026, each day picks one of
+        // them at random (the same pick on every device), and only that's needed.
+        { from: "2026-12-08", pick: { ereader: 25, hsk: 25 } },
       ],
       // Extra pomodoros from 21 Nov 2026 on are saved to cover a missed one.
       bank: { from: "2026-11-21" },

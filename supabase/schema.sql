@@ -123,6 +123,17 @@ create table if not exists workouts (
   unique (player_id, workout_date)
 );
 
+-- Check-ins: each day someone ticked off a check-in pass (Abbie's tablets,
+-- see `checkin` in passes.js). `kind` keeps different check-ins apart.
+create table if not exists checkins (
+  id bigserial primary key,
+  player_id int not null references players(id) on delete cascade,
+  kind text not null check (length(kind) between 1 and 30),
+  checkin_date date not null,
+  created_at timestamptz not null default now(),
+  unique (player_id, kind, checkin_date)
+);
+
 -- Phones and computers that turned notifications on ("Turn on notifications"
 -- on the page). Each is a Web Push subscription: where to send (endpoint) and
 -- the keys to encrypt for it. The notify Edge Function sends to these.
@@ -150,6 +161,7 @@ alter table journal_entries enable row level security;
 alter table group_photos enable row level security;
 alter table workouts enable row level security;
 alter table push_subscriptions enable row level security;
+alter table checkins enable row level security;
 
 -- ---------- Notifications: the database's side ----------
 -- pg_net lets the database call the notify Edge Function, and pg_cron runs
@@ -241,6 +253,13 @@ begin
                                    order by w.workout_date), '[]'::json)
           from workouts w
           where w.player_id = p.id
+        ),
+        -- Days ticked off on check-in passes (see passes.js).
+        'checkins', (
+          select coalesce(json_agg(json_build_object('date', c.checkin_date, 'kind', c.kind)
+                                   order by c.checkin_date, c.kind), '[]'::json)
+          from checkins c
+          where c.player_id = p.id
         ),
         'spends', (
           select coalesce(json_agg(json_build_object('id', s.id, 'prize', s.prize, 'date', s.spent_on, 'tokens', s.tokens)
@@ -424,6 +443,35 @@ begin
   insert into workouts (player_id, workout_date, reps)
   values (p_player_id, p_date, p_reps)
   on conflict (player_id, workout_date) do update set reps = excluded.reps;
+
+  return get_state(p_code);
+end;
+$$;
+
+-- Tick off (or, with p_done false, untick) a day on a check-in pass, e.g.
+-- Abbie's tablets. Like calories, only today or yesterday.
+create or replace function submit_checkin(p_code text, p_player_id int, p_kind text, p_date date, p_done boolean default true)
+returns json
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform check_code(p_code);
+
+  if p_date not between current_date - 1 and current_date + 1 then
+    raise exception 'Date out of range';
+  end if;
+  if not exists (select 1 from players where id = p_player_id) then
+    raise exception 'Unknown player';
+  end if;
+
+  if p_done then
+    insert into checkins (player_id, kind, checkin_date) values (p_player_id, p_kind, p_date)
+    on conflict (player_id, kind, checkin_date) do nothing;
+  else
+    delete from checkins where player_id = p_player_id and kind = p_kind and checkin_date = p_date;
+  end if;
 
   return get_state(p_code);
 end;
@@ -843,6 +891,7 @@ grant execute on function set_hardcore_optin(text, int, boolean, date) to anon;
 grant execute on function submit_reading(text, int, date, int) to anon;
 grant execute on function submit_study(text, int, text, date, int) to anon;
 grant execute on function submit_workout(text, int, date, int) to anon;
+grant execute on function submit_checkin(text, int, text, date, boolean) to anon;
 grant execute on function spend_token(text, int, text, date) to anon;
 grant execute on function unspend_token(text, int, bigint) to anon;
 grant execute on function save_journal_entry(text, int, bigint, text, date, text, jsonb, bigint, text, text, int) to anon;

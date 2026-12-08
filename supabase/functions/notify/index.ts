@@ -36,15 +36,29 @@ type Player = {
   name: string;
   reading?: { date: string; source?: string; minutes: number }[];
   workouts?: { date: string }[];
+  checkins?: { date: string; kind: string }[];
 };
 const pomodoro = (p: Player, day: string, source: string) =>
   (p.reading ?? []).some((r) => r.date === day && (r.source ?? "ereader") === source && r.minutes >= 25);
+
+// Michael's Chinese pass needs one pomodoro a day, reading or HSK, picked by
+// the date. A copy of dailyPick in rules.js: keep the two the same.
+function dailyPick(tools: string[], date: string) {
+  const sorted = [...tools].sort();
+  let hash = 2166136261;
+  for (const ch of `calorie-pass:${date}`) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return sorted[hash % sorted.length];
+}
+
 const EVENING: Record<string, { missing: (p: Player, day: string) => boolean; text: string }[]> = {
   Michael: [
-    { missing: (p, d) => !pomodoro(p, d, "ereader"), text: "📖 your reading pomodoro" },
-    { missing: (p, d) => !pomodoro(p, d, "hsk"), text: "📝 your HSK pomodoro" },
+    { missing: (p, d) => dailyPick(["ereader", "hsk"], d) === "ereader" && !pomodoro(p, d, "ereader"), text: "📖 your reading pomodoro (today's 🎲 pick)" },
+    { missing: (p, d) => dailyPick(["ereader", "hsk"], d) === "hsk" && !pomodoro(p, d, "hsk"), text: "📝 your HSK pomodoro (today's 🎲 pick)" },
   ],
-  Abbie: [{ missing: (p, d) => !(p.workouts ?? []).some((w) => w.date === d), text: "🏋️‍♀️ your reps" }],
+  Abbie: [
+    { missing: (p, d) => !(p.workouts ?? []).some((w) => w.date === d), text: "🏋️‍♀️ your reps" },
+    { missing: (p, d) => !(p.checkins ?? []).some((c) => c.kind === "tablets" && c.date === d), text: "💊 your tablets" },
+  ],
 };
 
 // The 💪 Motivate! buttons' messages, one picked at random, for the kind of
@@ -62,6 +76,11 @@ const CHEERS: Record<string, (t: string) => string[]> = {
     `A pomodoro or two of ${t} today keeps the streak alive!`,
     `Your ${t} streak is counting on you today. You've got this!`,
     `${t} time! Every pomodoro counts. 📚`,
+  ],
+  checkin: () => [
+    "Don't forget your tablets today! 💊",
+    "Tablet time! Keep that streak going. 💊",
+    "A little reminder: have you taken your tablets today? 💊",
   ],
   workout: (t) => [
     `Time to ${t.toLowerCase()}! Log those reps today. 🏋️`,

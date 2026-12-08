@@ -1,5 +1,5 @@
 import { FREEZE_EVERY, PASSES, STUDY_TOOLS, TIMELINE_LENGTH } from "./passes.js";
-import { addDays, goalOn, hardcorePeriodOn, isCaloriePass, netCalories, playPass, pomodoros, prizesAt, stepKcal, studyDays, studyOn, tokensLeft, tokensUsed, unlocksAt } from "./rules.js";
+import { addDays, goalOn, hardcorePeriodOn, isCaloriePass, netCalories, playPass, pomodoros, prizesAt, stepKcal, studyDays, studyOn, studyRuleOn, tokensLeft, tokensUsed, unlocksAt } from "./rules.js";
 import { $, callFunction, escapeHtml, fmtDay, rpc, today, worth } from "./util.js";
 import { initJournal, openEditor, openGroupMaker, renderJournal } from "./journal.js";
 import { initNotifications, renderNotifications } from "./notifications.js";
@@ -313,7 +313,9 @@ function renderPass(player, pass, day, first) {
   if (pass.study) {
     const sessions = studyDays(player).find((d) => d.date === day)?.sessions ?? {};
     const needs = needsOn(pass, day);
-    todayChips = needs
+    // On a "pick" day, say it was the 🎲 that chose.
+    const picked = studyRuleOn(pass.study, day)?.pick ? `<span class="today">🎲 Today's pick:</span> ` : "";
+    todayChips = picked + needs
       .map(([tool, minutes]) => {
         const t = toolInfo(tool);
         const done = pomodoros(sessions[tool], minutes);
@@ -331,6 +333,10 @@ function renderPass(player, pass, day, first) {
     const done = (player.workouts ?? []).find((w) => w.date === day);
     todayChips = done
       ? `<span class="today is-done">${escapeHtml(`✓ Done today: ${fmtKcal(done.reps)} reps`)}</span>`
+      : `<span class="today">Not done today</span>`;
+  } else if (pass.checkin) {
+    todayChips = checkedIn(player, pass, day)
+      ? `<span class="today is-done">${escapeHtml(`${pass.emoji ?? "✓"} Done today`)}</span>`
       : `<span class="today">Not done today</span>`;
   } else {
     todayChips = player.logs.some((l) => l.date === day)
@@ -358,6 +364,7 @@ function renderPass(player, pass, day, first) {
         </div>
       </header>
       ${pass.workout && isMe(player) ? renderWorkoutForm() : ""}
+      ${pass.checkin && isMe(player) ? renderCheckin(player, pass, day) : ""}
       <div class="timeline-wrap">
         <button class="scroll-btn" type="button" data-dir="-1" aria-label="Scroll back">‹</button>
         <div class="timeline"><ol class="tiers">${tiers.join("")}</ol></div>
@@ -383,6 +390,33 @@ function renderWorkoutForm() {
       <p class="error workout-error"></p>
     </form>`;
 }
+
+// Whether a check-in pass was ticked off on `date`.
+function checkedIn(player, pass, date) {
+  return (player.checkins ?? []).some((c) => c.kind === pass.checkin && c.date === date);
+}
+
+// The pill-shaped button on your own check-in pass (e.g. "💊 Take today's
+// tablets"): coloured cap, white body. Once done it fills in and says so, with
+// an Undo for a mistaken tap. If yesterday was missed, it can still be ticked
+// off the next morning (the database takes nothing older).
+function renderCheckin(player, pass, day) {
+  const thing = (pass.title ?? "it").replace(/^Take /i, "").toLowerCase(); // "tablets"
+  const doneToday = checkedIn(player, pass, day);
+  const yesterday = addDays(day, -1);
+  const pill = doneToday
+    ? `<span class="pill-btn done"><span class="pill-cap" aria-hidden="true">${escapeHtml(pass.emoji ?? "✓")}</span><span class="pill-label">✓ ${escapeHtml(capitalise(thing))} taken today</span></span>
+       <button type="button" class="link" data-checkin="${escapeHtml(pass.checkin)}" data-day="0" data-done="false">Undo</button>`
+    : `<button type="button" class="pill-btn" data-checkin="${escapeHtml(pass.checkin)}" data-day="0" data-done="true">
+         <span class="pill-cap" aria-hidden="true">${escapeHtml(pass.emoji ?? "✓")}</span><span class="pill-label">Take today's ${escapeHtml(thing)}</span>
+       </button>`;
+  const forgot = !checkedIn(player, pass, yesterday)
+    ? `<button type="button" class="link" data-checkin="${escapeHtml(pass.checkin)}" data-day="-1" data-done="true">Forgot yesterday? Tick it off</button>`
+    : "";
+  return `<div class="checkin">${pill}${forgot}<p class="error checkin-error"></p></div>`;
+}
+
+const capitalise = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // "❄️ 2" under the streak, with when the next one comes and the last day one covered.
 function renderFreezes(streak, freezes, frozen) {
@@ -456,6 +490,8 @@ function renderReset(reset, pass, player) {
     title = `Streak reset: ${fmtDay(reset.date)} didn't have ${describeNeeds(missing)}`;
   } else if (pass.workout) {
     title = `Streak reset: no reps logged on ${fmtDay(reset.date)}`;
+  } else if (pass.checkin) {
+    title = `Streak reset: ${fmtDay(reset.date)} wasn't ticked off`;
   } else {
     title = `Streak reset: nothing logged on ${fmtDay(reset.date)}`;
   }
@@ -478,6 +514,7 @@ function describeDay(log) {
 function describeLog(log, pass) {
   if (pass.study) return describeStudy(log, pass);
   if (pass.workout) return `${fmtKcal(log.reps)} reps`;
+  if (pass.checkin) return "done ✓";
   return describeDay(log);
 }
 
@@ -485,6 +522,7 @@ function describeLog(log, pass) {
 function logEntry(log, pass) {
   if (pass.study) return studyEntry(log, pass);
   if (pass.workout) return [fmtKcal(log.reps), "reps"];
+  if (pass.checkin) return [pass.emoji ?? "✓", ""];
   return calorieEntry(log);
 }
 
@@ -853,7 +891,7 @@ $("passes").addEventListener("submit", async (e) => {
 // encouraging notification from you about that timeline (calories, study or
 // workout; the notify function picks the words).
 function renderNudge(player, pass) {
-  const about = pass.study ? "study" : pass.workout ? "workout" : "calories";
+  const about = pass.study ? "study" : pass.workout ? "workout" : pass.checkin ? "checkin" : "calories";
   return `
     <div class="nudge">
       <button type="button" data-nudge="${player.id}" data-name="${escapeHtml(player.name)}" data-about="${about}" data-title="${escapeHtml(pass.title ?? "")}">💪 Motivate!</button>
@@ -886,7 +924,29 @@ async function sendNudge(button) {
   setTimeout(() => (button.disabled = false), 60_000);
 }
 
+// The pill button (and its Undo / "Forgot yesterday?") on your own check-in pass.
+async function sendCheckin(button) {
+  button.disabled = true;
+  try {
+    setState(
+      await rpc("submit_checkin", {
+        p_code: code,
+        p_player_id: Number(myId),
+        p_kind: button.dataset.checkin,
+        p_date: addDays(today(), Number(button.dataset.day)),
+        p_done: button.dataset.done === "true",
+      })
+    );
+    show();
+  } catch (err) {
+    button.closest(".checkin").querySelector(".checkin-error").textContent = `Couldn't save: ${err.message}`;
+    button.disabled = false;
+  }
+}
+
 $("passes").addEventListener("click", (e) => {
+  const checkin = e.target.closest("[data-checkin]");
+  if (checkin) return sendCheckin(checkin);
   const nudge = e.target.closest("[data-nudge]");
   if (nudge) return sendNudge(nudge);
   const token = e.target.closest("[data-token]");

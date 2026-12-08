@@ -5,7 +5,10 @@
 // - Do the pass's thing every day to keep its streak going. For a calorie pass
 //   that's logging your calories; for a study pass (`study` in passes.js) it's
 //   a long enough session from each study tool it needs (the e-reader, HSK);
-//   for a workout pass (`workout`) it's logging that day's reps.
+//   for a workout pass (`workout`) it's logging that day's reps; for a check-in
+//   pass (`checkin`, e.g. Abbie's tablets) it's ticking the day off.
+//   A study setting with `pick` needs just one of its tools each day, chosen
+//   at random by the date (dailyPick).
 // - Miss a day, in either mode, and your streak goes back to 0.
 //   Unless you have a streak freeze: one is earned every FREEZE_EVERY days of a
 //   streak, and each covers one missed day (used automatically). Freezes are
@@ -82,10 +85,29 @@ export function prizesAt(prizes, tier, date) {
 // What a study pass needs on `date`: { tool: minutes }, e.g. { ereader: 25 },
 // or null if it hasn't started. `study` is one setting or a list of changes,
 // oldest first: [{ needs: { ereader: 25 } }, { from: "...", needs: { ereader: 25, hsk: 25 } }].
+// A setting can say `pick: { ereader: 25, hsk: 25 }` instead of `needs`: then
+// each day needs just one of those, chosen at random by dailyPick.
 export function studyOn(study, date) {
-  let needs = null;
-  for (const s of [study].flat()) if (!s.from || s.from <= date) needs = s.needs;
-  return needs;
+  const s = studyRuleOn(study, date);
+  return s ? s.needs ?? dailyPick(s.pick, date) : null;
+}
+
+// The study setting in force on `date`, if any.
+export function studyRuleOn(study, date) {
+  let rule = null;
+  for (const s of [study].flat()) if (!s.from || s.from <= date) rule = s;
+  return rule;
+}
+
+// One of `options` ({ tool: minutes }) for `date`, "at random" but always the
+// same for the same date, so every device (and the evening reminder in
+// supabase/functions/notify, which copies this) agrees on the day's pick.
+export function dailyPick(options, date) {
+  const tools = Object.keys(options).sort();
+  let hash = 2166136261; // FNV-1a over the date
+  for (const ch of `calorie-pass:${date}`) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const tool = tools[hash % tools.length];
+  return { [tool]: options[tool] };
 }
 
 // How many pomodoros a tool's sessions on one day ([minutes, ...]) make, when
@@ -151,9 +173,9 @@ export function studyRun(pass, player, today) {
   return { days, bank };
 }
 
-// Whether a pass is about calories: neither a study pass nor a workout pass.
+// Whether a pass is about calories: not a study, workout or check-in pass.
 export function isCaloriePass(pass) {
-  return !pass.study && !pass.workout;
+  return !pass.study && !pass.workout && !pass.checkin;
 }
 
 // The days that move a pass on, oldest first. A calorie pass counts every day
@@ -162,6 +184,8 @@ export function isCaloriePass(pass) {
 // A workout pass counts every day with reps logged ([{ date, reps }]).
 export function passDays(pass, player, today) {
   if (pass.workout) return player.workouts ?? [];
+  // A check-in pass (`checkin: "tablets"`) counts each day ticked off: [{ date, kind }].
+  if (pass.checkin) return (player.checkins ?? []).filter((c) => c.kind === pass.checkin);
   if (!pass.study) return player.logs;
   return studyRun(pass, player, today).days;
 }
