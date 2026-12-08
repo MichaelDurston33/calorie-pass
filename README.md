@@ -25,8 +25,8 @@ is one Supabase Edge Function, for group photos.
   its own streak, separate from her calories. A day counts once she logs how many reps she did, in the box on
   that timeline. She can log today, or yesterday the next morning if she forgot, and logging a day again
   replaces its reps. It has no prizes, but it has its own streak freezes.
-- **Bee Jim's daily visit:** the first time the app opens each day (on each phone or computer), Bee Jim
-  appears. If your calorie streak has broken, he's awake: "You have broken your streak. Bee Jim is coming for
+- **Bee Jim's daily visit:** while Bee Jim Hardcore Mode is on, the first time the app opens each day (on
+  each phone or computer), Bee Jim appears. The rest of the time he stays away. If your calorie streak has broken, he's awake: "You have broken your streak. Bee Jim is coming for
   you." If it held, he's asleep: "You have kept your streak. Bee Jim remains asleep. You are safe for now."
   He only judges finished days, up to yesterday, because today isn't over: a part-day sync can make today
   look over goal in Hardcore until the rest of its steps arrive. He doesn't appear on the Journal tab.

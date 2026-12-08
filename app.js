@@ -125,15 +125,17 @@ function showMain(me) {
   else {
     renderPasses(day);
     renderHardcoreCard(me, day, period);
-    // Like the Hardcore frame, Bee Jim stays off the journal.
-    showBeeJim(me, day);
+    // Bee Jim only visits while Hardcore Mode is on, and, like the Hardcore
+    // frame, stays off the journal.
+    if (period) showBeeJim(me, day);
   }
 }
 
 // ---------- Bee Jim's daily visit ----------
-// The first time each day the pass is opened on a device, Bee Jim appears:
-// awake and coming for you if your calorie streak has broken, asleep if it
-// held. The pictures are made by tools/make-bee-jim.mjs, with these words on.
+// While Bee Jim Hardcore Mode is on, the first time each day the pass is opened
+// on a device, Bee Jim appears: awake and coming for you if your calorie streak
+// has broken, asleep if it held. The rest of the time he stays away. The
+// pictures are made by tools/make-bee-jim.mjs, with these words on.
 
 const BEE_JIM_KEY = "calorie-pass-bee-jim"; // the last day he appeared on this device
 

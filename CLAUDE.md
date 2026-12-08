@@ -148,7 +148,8 @@ Not everything goes through this site, so keep these signatures stable or update
   `tokensFor`, `apply`, `refresh`, …), so the journal doesn't import app state.
 - The view is chosen by the URL hash (`#journal`), and the tab only appears if some pass has `journal`.
 - The Hardcore bee/zombie frame (`body.hardcore`) is deliberately hidden on the journal view, and so is Bee
-  Jim's daily visit. That's the `#bee-jim` dialog: the first time the pass view loads each day on a device
+  Jim's daily visit. That's the `#bee-jim` dialog: only while a Hardcore period is on, the first time the pass
+  view loads each day on a device
   (localStorage `calorie-pass-bee-jim`), it shows the awake picture if `calorieStreakBroken`, otherwise the
   asleep one.
 - Each player is one card (`renderCard`), in their first pass's colours, with one timeline (`.lane`) per pass.
