@@ -83,7 +83,24 @@ const reply = (body: unknown, status = 200) =>
 
 type Message = { to: number; title: string; body: string };
 
+// Anything unexpected comes back as a message the page can show (with the CORS
+// headers, so the browser can read it), rather than a bare crash.
 export async function handle(req: Request): Promise<Response> {
+  try {
+    return await handleRequest(req);
+  } catch (err) {
+    console.error("notify failed:", err);
+    return reply({ message: `Notification error: ${(err as Error).message}` }, 500);
+  }
+}
+
+// The secret as pasted, tidied: without spaces, quotes or a "VAPID_PRIVATE_KEY=" label.
+function vapidPrivateKey() {
+  const raw = Deno.env.get("VAPID_PRIVATE_KEY") ?? "";
+  return raw.replace(/^\s*VAPID_PRIVATE_KEY\s*=\s*/, "").replace(/["'\s]/g, "");
+}
+
+async function handleRequest(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return reply({ message: "Use POST" }, 405);
 
@@ -95,8 +112,10 @@ export async function handle(req: Request): Promise<Response> {
   }
   const { code, kind, playerId, to } = input ?? {};
 
-  const privateKey = Deno.env.get("VAPID_PRIVATE_KEY");
+  const privateKey = vapidPrivateKey();
   if (!privateKey) return reply({ message: "Notifications aren't set up yet: VAPID_PRIVATE_KEY is missing from the secrets" }, 500);
+  const keyProblem = await checkVapidKey(privateKey);
+  if (keyProblem) return reply({ message: keyProblem }, 500);
 
   let state: { players: Player[]; hardcore: { periods: { start: string; end: string }[] } };
   try {
@@ -115,16 +134,23 @@ export async function handle(req: Request): Promise<Response> {
     p_player_ids: [...new Set(messages.map((m) => m.to))],
   });
   let sent = 0;
+  const problems: string[] = [];
   for (const m of messages) {
     for (const sub of subs.filter((s) => s.playerId === m.to)) {
-      const status = await sendPush(sub, { title: m.title, body: m.body, url: SITE }, privateKey);
-      if (status >= 200 && status < 300) sent++;
-      // 404 or 410: that device has turned notifications off or gone away.
-      else if (status === 404 || status === 410) await rpc("delete_push_subscription", { p_code: code, p_endpoint: sub.endpoint }).catch(() => {});
-      else console.error(`push to player ${m.to} failed: ${status}`);
+      // One device failing mustn't stop the others.
+      try {
+        const { status, detail } = await sendPush(sub, { title: m.title, body: m.body, url: SITE }, privateKey);
+        if (status >= 200 && status < 300) sent++;
+        // 404 or 410: that device has turned notifications off or gone away.
+        else if (status === 404 || status === 410) await rpc("delete_push_subscription", { p_code: code, p_endpoint: sub.endpoint }).catch(() => {});
+        else problems.push(`${new URL(sub.endpoint).host} said ${status} ${detail}`.trim());
+      } catch (err) {
+        problems.push(`${new URL(sub.endpoint).host}: ${(err as Error).message}`);
+      }
     }
   }
-  return reply({ sent, devices: subs.length });
+  if (problems.length) console.error("push problems:", problems);
+  return reply({ sent, devices: subs.length, problems });
 }
 
 // What to send, and to whom. null for an unknown kind.
@@ -199,7 +225,23 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 
 type Subscription = { playerId: number; endpoint: string; p256dh: string; auth: string };
 
-export async function sendPush(sub: Subscription, payload: unknown, privateKey: string): Promise<number> {
+// Whether the private key is usable and belongs with VAPID_PUBLIC_KEY: signs a
+// test note with it and checks the signature with the public key. Returns
+// what's wrong, or "" if it's fine.
+async function checkVapidKey(privateKey: string) {
+  try {
+    const jwt = await vapidJwt("https://example.com", privateKey);
+    const [h, p, s] = jwt.split(".");
+    const pub = await crypto.subtle.importKey("raw", b64u.decode(VAPID_PUBLIC_KEY), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+    const ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, pub, b64u.decode(s), text(`${h}.${p}`));
+    return ok ? "" : "The VAPID_PRIVATE_KEY secret doesn't match the public key. A new pair of keys is needed.";
+  } catch (err) {
+    // A key that isn't the partner of the public one fails here too.
+    return `The VAPID_PRIVATE_KEY secret doesn't fit the public key (${(err as Error).message}). A new pair of keys is needed.`;
+  }
+}
+
+export async function sendPush(sub: Subscription, payload: unknown, privateKey: string): Promise<{ status: number; detail: string }> {
   const body = await encrypt(new TextEncoder().encode(JSON.stringify(payload)), sub.p256dh, sub.auth);
   const jwt = await vapidJwt(new URL(sub.endpoint).origin, privateKey);
   const res = await fetch(sub.endpoint, {
@@ -213,8 +255,10 @@ export async function sendPush(sub: Subscription, payload: unknown, privateKey: 
     },
     body,
   });
-  await res.body?.cancel();
-  return res.status;
+  // A push service that says no usually says why.
+  const detail = res.ok ? "" : (await res.text().catch(() => "")).slice(0, 200);
+  if (res.ok) await res.body?.cancel();
+  return { status: res.status, detail };
 }
 
 const b64u = {

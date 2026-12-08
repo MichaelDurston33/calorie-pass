@@ -97,12 +97,13 @@ async function onClick(e) {
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromBase64Url(VAPID_PUBLIC_KEY) });
       await save(sub);
       resaved = true;
-      await sendTest().catch(() => {});
-      return renderNotifications("All set! A test notification is on its way.");
+      // On now, whatever happens to the test; if the test fails, say why.
+      const test = await sendTest().catch((err) => ({ sent: 0, problems: [err.message] }));
+      return renderNotifications(test.sent ? "All set! A test notification is on its way." : `Notifications are on, but the test didn't send: ${testProblem(test)}`);
     }
     if (action === "test") {
-      const { sent } = await sendTest();
-      return renderNotifications(sent ? "Sent! It should arrive in a few seconds." : "Couldn't reach this device. Try turning notifications off and on again.");
+      const test = await sendTest();
+      return renderNotifications(test.sent ? "Sent! It should arrive in a few seconds." : `Couldn't send it: ${testProblem(test)}`);
     }
     if (action === "off") {
       const sub = await currentSubscription();
@@ -117,6 +118,13 @@ async function onClick(e) {
     if (error) error.textContent = `Couldn't do that: ${err.message}`;
     button.disabled = false;
   }
+}
+
+// Why a test didn't send, in words.
+function testProblem({ devices, problems }) {
+  if (problems?.length) return problems[0];
+  if (devices === 0) return "this device isn't saved yet. Try turning notifications off and on again.";
+  return "this device couldn't be reached. Try turning notifications off and on again.";
 }
 
 function fromBase64Url(text) {
