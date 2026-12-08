@@ -364,7 +364,7 @@ function renderPass(player, pass, day, first) {
         <button class="scroll-btn" type="button" data-dir="1" aria-label="Scroll forward">›</button>
       </div>
       ${renderFooter(streak, pass.prizes, upcoming, tokensFor(player, day).filter((t) => t.pass === pass), isMe(player))}
-      ${first && !isMe(player) && isCaloriePass(pass) ? renderNudge(player) : ""}
+      ${myId && !isMe(player) ? renderNudge(player, pass) : ""}
     </div>`;
 }
 
@@ -849,12 +849,14 @@ $("passes").addEventListener("submit", async (e) => {
   }
 });
 
-// On someone else's card: a button that sends them an encouraging notification
-// from you (the notify function picks the words).
-function renderNudge(player) {
+// Under each of someone else's timelines: a button that sends them an
+// encouraging notification from you about that timeline (calories, study or
+// workout; the notify function picks the words).
+function renderNudge(player, pass) {
+  const about = pass.study ? "study" : pass.workout ? "workout" : "calories";
   return `
     <div class="nudge">
-      <button type="button" data-nudge="${player.id}" data-name="${escapeHtml(player.name)}">💪 Remind ${escapeHtml(player.name)} to stick to the calories!</button>
+      <button type="button" data-nudge="${player.id}" data-name="${escapeHtml(player.name)}" data-about="${about}" data-title="${escapeHtml(pass.title ?? "")}">💪 Motivate!</button>
       <span class="nudge-msg" role="status"></span>
     </div>`;
 }
@@ -864,7 +866,14 @@ async function sendNudge(button) {
   const name = button.dataset.name;
   button.disabled = true;
   try {
-    const { sent, devices } = await callFunction("notify", { code, kind: "nudge", playerId: Number(myId), to: Number(button.dataset.nudge) });
+    const { sent, devices } = await callFunction("notify", {
+      code,
+      kind: "nudge",
+      playerId: Number(myId),
+      to: Number(button.dataset.nudge),
+      about: button.dataset.about,
+      title: button.dataset.title,
+    });
     msg.textContent = sent
       ? `Sent to ${name}! 💪`
       : devices

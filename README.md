@@ -33,8 +33,8 @@ is one Supabase Edge Function, for group photos.
 - **Notifications:** turn them on per phone or computer with the 🔔 card at the bottom of the pass (on an
   iPhone, only from the Home Screen app). You get a 9pm reminder for anything still to do that day
   (Michael's reading and HSK pomodoros, Abbie's reps), a nudge when the other person wants to start
-  Hardcore Mode, word when a group photo is ready, and cheers from each other: the 💪 button under the other
-  person's calorie timeline.
+  Hardcore Mode, word when a group photo is ready, and cheers from each other: a 💪 Motivate! button under
+  each of the other person's timelines sends one about that timeline.
 - Prizes you've earned are kept after a reset, and you earn them again as you climb back up.
 - **Tokens:** each prize earned is a token to spend. Tap your token count at the bottom of your pass
   to use one (it's saved with the date) or undo one used by mistake.

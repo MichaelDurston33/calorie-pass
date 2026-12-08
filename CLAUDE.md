@@ -164,7 +164,7 @@ Not everything goes through this site, so keep these signatures stable or update
   subscription with `save_push_subscription`, which is re-saved on each visit so it follows "Not you?".
 - `supabase/functions/notify` sends the notifications. It encrypts each push itself (RFC 8291 aes128gcm, Web
   Crypto only) and signs with the Supabase secret `VAPID_PRIVATE_KEY`. It checks the code via `get_state`.
-  The `kind`s are `test`, `nudge` (the 💪 button, from the page), and `hardcore`, `group-photo` and `evening`.
+  The `kind`s are `test`, `nudge` (a 💪 Motivate! button under each of the other player's lanes, from the page, with `about` and `title` for that lane), and `hardcore`, `group-photo` and `evening`.
   The last three come from the database through `send_notification`, which uses pg_net and is revoked from
   anon; `set_hardcore_optin` and `finish_group_photo` call it. pg_cron runs `evening` at 20:00 and 21:00 UTC,
   and the function only acts at 21:00 UK time. Its `EVENING` checks duplicate what `passes.js` needs, so keep
