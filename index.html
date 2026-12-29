@@ -73,13 +73,19 @@
 
           <!-- Collapsed on open; tap the summary to show the fields. -->
           <details id="log-details" class="log-details">
-            <summary>Log calories and steps</summary>
+            <summary id="log-summary">Log calories and steps</summary>
             <div class="log-fields">
               <label for="calories">Today's calories</label>
               <input id="calories" type="number" inputmode="numeric" min="0" max="20000" required>
 
               <label for="steps">Steps today <span class="optional">(optional)</span></label>
               <input id="steps" type="number" inputmode="numeric" min="0" max="200000">
+
+              <!-- Only shown while your calorie pass has a protein rule (app.js). -->
+              <div id="protein-field" class="log-field" hidden>
+                <label for="protein">Protein today (g) <span class="optional">(optional)</span></label>
+                <input id="protein" type="number" inputmode="numeric" min="0" max="2000">
+              </div>
 
               <button type="submit">Log it</button>
             </div>

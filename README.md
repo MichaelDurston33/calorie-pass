@@ -9,6 +9,12 @@ is one Supabase Edge Function, for group photos.
 
 - Your tier on a battle pass is your **streak**: how many days in a row you've logged.
 - Miss a day and your streak goes back to 0.
+- **Michael's protein (from 29 Dec 2026):** on his calorie pass a day also needs at least **125 g of
+  protein**: Yazio's goal of 145 g, with 20 g of leeway below it (there's no upper limit). A finished day
+  that's short, or has no protein logged, counts as a missed day: a streak freeze covers it if there is one,
+  otherwise the streak resets. During Bee Jim Hardcore Mode it resets the streak, like any missed day. Today
+  is never judged, because it isn't over. His card shows today's protein (🍗), the Yazio sync sends it every
+  night with the calories, and the log form has a protein box for corrections.
 - **Bee Jim Hardcore Mode:** once you've both opted in, it's on for 7 days, starting that day.
   Logging more than your goal during it also sends your streak back to 0. It only affects calorie passes.
 - **Michael's Chinese pass:** a second timeline on Michael's card (📚 Chinese), with its own streak, separate
@@ -37,7 +43,7 @@ is one Supabase Edge Function, for group photos.
   look over goal in Hardcore until the rest of its steps arrive. He doesn't appear on the Journal tab.
 - **Notifications:** turn them on per phone or computer with the 🔔 card at the bottom of the pass (on an
   iPhone, only from the Home Screen app). You get a 9pm reminder for anything still to do that day
-  (Michael's reading and HSK pomodoros, Abbie's reps), a nudge when the other person wants to start
+  (Michael's reading and HSK pomodoros and his protein, Abbie's reps), a nudge when the other person wants to start
   Hardcore Mode, word when a group photo is ready, and cheers from each other: a 💪 Motivate! button under
   each of the other person's timelines sends one about that timeline.
 - Prizes you've earned are kept after a reset, and you earn them again as you climb back up.

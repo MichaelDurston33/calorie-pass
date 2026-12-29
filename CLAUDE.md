@@ -140,7 +140,11 @@ Consequences:
 
 Not everything goes through this site, so keep these signatures stable or update their callers:
 - `submit_log`: called nightly for **both** players by the scheduler in Michael's separate `yazio-mcp` project
-  (Fly.io), which overwrites the calories with Yazio's figure.
+  (Fly.io), which overwrites the calories with Yazio's figure. Since 29 Dec 2026 it also sends `p_protein` (grams,
+  from Yazio); a blank `p_protein` or `p_steps` keeps what's already logged. The sync retries without
+  `p_protein` if the database doesn't know it yet.
+- Michael's protein rule is in two places: `protein` on his calorie pass in `passes.js` (what counts), and
+  `PROTEIN_FROM` / `PROTEIN_NEEDS` in `supabase/functions/notify/index.ts` (the 9pm reminder). Keep them the same.
 - `submit_reading`: called by Michael's e-reader when a 25-minute session finishes. It feeds his Chinese study
   pass. The request format is in the README.
 - `submit_study`: the same thing for every other study tool, named in `p_source` (`hsk` for Michael's HSK Book

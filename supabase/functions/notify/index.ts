@@ -34,6 +34,7 @@ const EVENING_HOUR = 21;
 type Player = {
   id: number;
   name: string;
+  logs?: { date: string; protein?: number | null }[];
   reading?: { date: string; source?: string; minutes: number }[];
   workouts?: { date: string }[];
   checkins?: { date: string; kind: string }[];
@@ -50,10 +51,23 @@ function dailyPick(tools: string[], date: string) {
   return sorted[hash % sorted.length];
 }
 
-const EVENING: Record<string, { missing: (p: Player, day: string) => boolean; text: string }[]> = {
+// From 29 Dec 2026 Michael's calorie pass also needs at least 125 g of protein
+// a day (145 g, less 20 g of leeway). Keep in step with `protein` in passes.js.
+const PROTEIN_FROM = "2026-12-29";
+const PROTEIN_NEEDS = 125;
+const proteinSoFar = (p: Player, day: string) => (p.logs ?? []).find((l) => l.date === day)?.protein ?? null;
+
+const EVENING: Record<string, { missing: (p: Player, day: string) => boolean; text: string | ((p: Player, day: string) => string) }[]> = {
   Michael: [
     { missing: (p, d) => dailyPick(["ereader", "hsk"], d) === "ereader" && !pomodoro(p, d, "ereader"), text: "📖 your reading pomodoro (today's 🎲 pick)" },
     { missing: (p, d) => dailyPick(["ereader", "hsk"], d) === "hsk" && !pomodoro(p, d, "hsk"), text: "📝 your HSK pomodoro (today's 🎲 pick)" },
+    {
+      missing: (p, d) => d >= PROTEIN_FROM && (proteinSoFar(p, d) ?? 0) < PROTEIN_NEEDS,
+      text: (p, d) => {
+        const grams = proteinSoFar(p, d);
+        return grams === null ? `🍗 ${PROTEIN_NEEDS} g of protein` : `🍗 ${PROTEIN_NEEDS - grams} g more protein (${grams} g so far)`;
+      },
+    },
   ],
   Abbie: [
     { missing: (p, d) => !(p.workouts ?? []).some((w) => w.date === d), text: "🏋️‍♀️ your reps" },
@@ -201,7 +215,7 @@ export function compose(kind: string, playerId: number, to: number, state: { pla
       // The schedule runs at 20:00 and 21:00 UTC, so one of them is 21:00 UK time, summer or winter.
       if (!force && ukHour(now) !== EVENING_HOUR) return [];
       return players.flatMap((p) => {
-        const todo = (EVENING[p.name] ?? []).filter((c) => c.missing(p, today)).map((c) => c.text);
+        const todo = (EVENING[p.name] ?? []).filter((c) => c.missing(p, today)).map((c) => (typeof c.text === "string" ? c.text : c.text(p, today)));
         return todo.length ? [{ to: p.id, title: "⏰ Still to do today", body: `${list(todo)}. There's still time to keep your streak!` }] : [];
       });
     }

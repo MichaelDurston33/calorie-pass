@@ -52,6 +52,13 @@
 // `goal`: during Bee Jim Hardcore Mode, logging more than this resets your streak.
 // To change it from a given day without affecting earlier days, list the changes:
 //   goal: [{ kcal: 1937 }, { from: "2026-10-03", kcal: 1800 }]
+// `protein` (a calorie pass only): from its `from` date, a logged day only
+// counts towards the streak once its protein is at least `grams` minus
+// `leeway`; a finished day short of that counts as a missed day (see rules.js).
+// Like `goal`, it's a list of changes, so a new entry never affects earlier days:
+//   protein: [{ from: "2026-12-29", grams: 145, leeway: 20 }]
+// The nightly Yazio sync sends each day's protein; it can also be typed into
+// the log form.
 // Each prize earned is a token to spend. Tap your token count on your pass to
 // use one; it's recorded with the date.
 // `journal`: gives that person a photo journal (see journal.js). Entries can be
@@ -144,6 +151,9 @@ export const PASSES = {
     {
       emoji: "🧌",
       goal: [{ kcal: 1900 }, { from: "2026-10-20", kcal: 2100 }, { from: "2026-11-25", kcal: 2300 }],
+      // From 29 Dec 2026 a day also needs protein: Yazio's goal of 145 g, with
+      // 20 g of leeway below it (any amount above is fine), so at least 125 g.
+      protein: [{ from: "2026-12-29", grams: 145, leeway: 20 }],
       // Drampa blue and Drampa beige
       colors: {
         bg: "#f4efe1", // panel

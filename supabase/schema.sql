@@ -21,6 +21,9 @@ create table if not exists calorie_logs (
 
 -- Optional, added later: steps walked that day.
 alter table calorie_logs add column if not exists steps int check (steps between 0 and 200000);
+-- Optional, added 29 Dec 2026: grams of protein eaten that day. Michael's
+-- calorie pass needs enough of it for a day to count (see passes.js).
+alter table calorie_logs add column if not exists protein int check (protein between 0 and 2000);
 
 create table if not exists settings (
   key text primary key,
@@ -234,7 +237,7 @@ begin
         'id', p.id,
         'name', p.name,
         'logs', (
-          select coalesce(json_agg(json_build_object('date', l.log_date, 'calories', l.calories, 'steps', l.steps)
+          select coalesce(json_agg(json_build_object('date', l.log_date, 'calories', l.calories, 'steps', l.steps, 'protein', l.protein)
                                    order by l.log_date), '[]'::json)
           from calorie_logs l
           where l.player_id = p.id
@@ -313,7 +316,12 @@ drop function if exists submit_log(text, int, int, date);
 -- Log (or correct) a day's calories, and optionally steps. Re-submitting the
 -- same day updates it rather than adding progress twice; leaving steps blank
 -- keeps any steps already logged that day.
-create or replace function submit_log(p_code text, p_player_id int, p_calories int, p_date date, p_steps int default null)
+-- p_protein was added on 29 Dec 2026, which makes this a new function, so the
+-- old five-argument one goes first. Callers that leave p_steps or p_protein
+-- out (the nightly Yazio sync before then, the page with a box left blank)
+-- keep what's already logged for that day.
+drop function if exists submit_log(text, int, int, date, int);
+create or replace function submit_log(p_code text, p_player_id int, p_calories int, p_date date, p_steps int default null, p_protein int default null)
 returns json
 language plpgsql
 security definer
@@ -327,11 +335,12 @@ begin
     raise exception 'Date out of range';
   end if;
 
-  insert into calorie_logs (player_id, log_date, calories, steps)
-  values (p_player_id, p_date, p_calories, p_steps)
+  insert into calorie_logs (player_id, log_date, calories, steps, protein)
+  values (p_player_id, p_date, p_calories, p_steps, p_protein)
   on conflict (player_id, log_date) do update
     set calories = excluded.calories,
-        steps = coalesce(excluded.steps, calorie_logs.steps);
+        steps = coalesce(excluded.steps, calorie_logs.steps),
+        protein = coalesce(excluded.protein, calorie_logs.protein);
 
   return get_state(p_code);
 end;
@@ -886,7 +895,7 @@ $$;
 -- Only these functions are callable from the website.
 revoke execute on function check_code(text) from public, anon, authenticated;
 grant execute on function get_state(text) to anon;
-grant execute on function submit_log(text, int, int, date, int) to anon;
+grant execute on function submit_log(text, int, int, date, int, int) to anon;
 grant execute on function set_hardcore_optin(text, int, boolean, date) to anon;
 grant execute on function submit_reading(text, int, date, int) to anon;
 grant execute on function submit_study(text, int, text, date, int) to anon;

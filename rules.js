@@ -20,6 +20,12 @@
 //   pass back to 0. Hardcore Mode is only about calories, so study and
 //   workout passes carry on as normal while it's on.
 //   Logged steps count: the goal is checked against calories eaten minus steps.
+// - A calorie pass can have a protein rule (`protein` in passes.js, Michael's
+//   from 29 Dec 2026): a logged day only counts once its protein reaches the
+//   goal minus the leeway (145 g - 20 g = at least 125 g). A finished day short
+//   of that counts as a missed day: a streak freeze covers it if there is one,
+//   and in Hardcore Mode it's a Bee Jim failure like any missed day. Today can
+//   still be topped up, so it's never judged until it's over.
 //   A Bee Jim failure is final: freezes can't cover any day in Hardcore (going
 //   over goal or missing a day), and failing wipes out every freeze you have.
 // - Prizes are earned each time your streak reaches their tier. A reset
@@ -54,6 +60,21 @@ export function goalOn(goal, date) {
   let kcal;
   for (const g of goal) if (!g.from || g.from <= date) kcal = g.kcal;
   return kcal;
+}
+
+// The least protein (g) a day needs on `date` to count, or null when there's
+// no protein rule then. `protein` is a list of changes, oldest first:
+// [{ from: "2026-12-29", grams: 145, leeway: 20 }] needs at least 125 g.
+export function proteinNeededOn(protein, date) {
+  let rule = null;
+  for (const r of [protein ?? []].flat()) if (!r.from || r.from <= date) rule = r;
+  return rule ? rule.grams - (rule.leeway ?? 0) : null;
+}
+
+// Whether a logged day has enough protein to count (always, with no rule).
+export function proteinOk(log, protein) {
+  const needs = proteinNeededOn(protein, log.date);
+  return needs === null || (log.protein ?? -1) >= needs;
 }
 
 // How many days apart a prize comes on `date`, or null if it isn't running yet.
@@ -200,6 +221,8 @@ export function playPass(pass, player, { periods, today }) {
       goal: pass.goal,
       prizes: pass.prizes,
       periods: isCaloriePass(pass) ? periods : [],
+      // The protein rule is about food, so only a calorie pass has one.
+      protein: isCaloriePass(pass) ? pass.protein : undefined,
       today,
     }),
     bank: study?.bank ?? {},
@@ -227,11 +250,12 @@ export function hardcorePeriodOn(date, periods) {
 //   run    - the days making up the current streak, so tier 1 is run[0]
 //   reset  - what ended the previous streak, if anything:
 //            { date, calories (net of steps), goal } for going over goal in Hardcore,
-//            { date, missed: true } for a day that didn't count
+//            { date, missed: true } for a day that didn't count, plus
+//            { protein, needs } when it was logged but short of protein
 //   earned - how many of each prize have been earned (plus any gift), in the same order as `prizes`
 //   freezes - streak freezes left
 //   frozen  - the missed days that freezes covered
-export function playStreak(logs, { goal, prizes, periods, today }) {
+export function playStreak(logs, { goal, prizes, periods, protein, today }) {
   let run = [];
   let reset = null;
   let last = null;
@@ -239,22 +263,23 @@ export function playStreak(logs, { goal, prizes, periods, today }) {
   let freezes = 0;
   const frozen = [];
 
-  // Days `from`..`to` had nothing logged: use a freeze for each if there are
+  // Days `from`..`to` didn't count: use a freeze for each if there are
   // enough, otherwise the streak resets. Missing a Hardcore day is a Bee Jim
-  // failure, which freezes can't cover and which wipes them all out.
-  const miss = (from, to) => {
+  // failure, which freezes can't cover and which wipes them all out. `why`
+  // says more about a single day that was logged but didn't count (protein).
+  const miss = (from, to, why = {}) => {
     const days = [];
     for (let d = from; d <= to; d = addDays(d, 1)) days.push(d);
     if (days.some((d) => hardcorePeriodOn(d, periods))) {
       run = [];
       freezes = 0;
-      reset = { date: days.find((d) => hardcorePeriodOn(d, periods)), missed: true };
+      reset = { date: days.find((d) => hardcorePeriodOn(d, periods)), missed: true, ...why };
     } else if (freezes >= days.length) {
       freezes -= days.length;
       frozen.push(...days);
     } else {
       run = [];
-      reset = { date: from, missed: true };
+      reset = { date: from, missed: true, ...why };
     }
   };
 
@@ -268,6 +293,13 @@ export function playStreak(logs, { goal, prizes, periods, today }) {
       run = [];
       freezes = 0; // Bee Jim failure: no freezes survive it
       reset = { date: log.date, calories: netCalories(log), goal: limit };
+      continue;
+    }
+
+    // Short of protein: the day doesn't count. Once it's over it's a missed
+    // day; today can still be topped up, so it's left alone until then.
+    if (!proteinOk(log, protein)) {
+      if (log.date < today) miss(log.date, log.date, { protein: log.protein ?? null, needs: proteinNeededOn(protein, log.date) });
       continue;
     }
 

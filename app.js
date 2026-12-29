@@ -1,5 +1,5 @@
 import { FREEZE_EVERY, PASSES, STUDY_TOOLS, TIMELINE_LENGTH } from "./passes.js";
-import { addDays, goalOn, hardcorePeriodOn, isCaloriePass, netCalories, playPass, pomodoros, prizesAt, stepKcal, studyDays, studyOn, studyRuleOn, tokensLeft, tokensUsed, unlocksAt } from "./rules.js";
+import { addDays, goalOn, hardcorePeriodOn, isCaloriePass, netCalories, playPass, pomodoros, prizesAt, proteinNeededOn, stepKcal, studyDays, studyOn, studyRuleOn, tokensLeft, tokensUsed, unlocksAt } from "./rules.js";
 import { $, callFunction, escapeHtml, fmtDay, rpc, today, worth } from "./util.js";
 import { initJournal, openEditor, openGroupMaker, renderJournal } from "./journal.js";
 import { initNotifications, renderNotifications } from "./notifications.js";
@@ -112,6 +112,9 @@ function showMain(me) {
 
   const goalToday = goalOn(caloriePass(me)?.goal, day);
   const todays = me.logs.find((l) => l.date === day);
+  const proteinToday = proteinNeededOn(caloriePass(me)?.protein, day);
+  $("protein-field").hidden = proteinToday === null;
+  $("log-summary").textContent = proteinToday === null ? "Log calories and steps" : "Log calories, steps and protein";
   $("me").textContent = displayName(me);
   $("status").textContent = [
     todays
@@ -339,9 +342,11 @@ function renderPass(player, pass, day, first) {
       ? `<span class="today is-done">${escapeHtml(`${pass.emoji ?? "✓"} Done today`)}</span>`
       : `<span class="today">Not done today</span>`;
   } else {
-    todayChips = player.logs.some((l) => l.date === day)
+    const log = player.logs.find((l) => l.date === day);
+    todayChips = log
       ? `<span class="today is-done">✓ Logged today</span>`
       : `<span class="today">Not logged today</span>`;
+    todayChips += proteinChip(log, proteinNeededOn(pass.protein, day));
   }
   const goalToday = goalOn(pass.goal, day);
   const showGoal = goalToday && hardcorePeriodOn(day, hardcore.periods);
@@ -478,6 +483,16 @@ function renderTier(t, log, streak, rewards, pass) {
     </li>`;
 }
 
+// Today's protein, when the pass needs some: "🍗 142 g protein" once there's
+// enough, "🍗 98 g protein, 27 g to go" while there isn't.
+function proteinChip(log, needs) {
+  if (needs === null) return "";
+  const grams = log?.protein;
+  if (grams == null) return ` <span class="today">${escapeHtml(`🍗 Needs ${needs} g protein`)}</span>`;
+  if (grams >= needs) return ` <span class="today is-done">${escapeHtml(`🍗 ${grams} g protein`)}</span>`;
+  return ` <span class="today">${escapeHtml(`🍗 ${grams} g protein, ${needs - grams} g to go`)}</span>`;
+}
+
 // Tier 0: what ended the last streak, so it stays visible to both of you.
 function renderReset(reset, pass, player) {
   let title;
@@ -492,6 +507,11 @@ function renderReset(reset, pass, player) {
     title = `Streak reset: no reps logged on ${fmtDay(reset.date)}`;
   } else if (pass.checkin) {
     title = `Streak reset: ${fmtDay(reset.date)} wasn't ticked off`;
+  } else if (reset.needs != null) {
+    title =
+      reset.protein == null
+        ? `Streak reset: no protein logged on ${fmtDay(reset.date)}, and it needed ${reset.needs} g`
+        : `Streak reset: only ${reset.protein} g of protein on ${fmtDay(reset.date)}, short of the ${reset.needs} g needed`;
   } else {
     title = `Streak reset: nothing logged on ${fmtDay(reset.date)}`;
   }
@@ -499,15 +519,17 @@ function renderReset(reset, pass, player) {
     <li class="tier reset" title="${escapeHtml(title)}">
       <span class="tier-num">0</span>
       <span class="rail"><span class="node">💥</span></span>
-      ${renderEntry(reset.missed ? "Missed" : fmtKcal(reset.calories), "", reset.date)}
+      ${renderEntry(reset.missed ? "Missed" : fmtKcal(reset.calories), reset.needs != null ? `🍗 ${reset.protein ?? 0} g` : "", reset.date)}
     </li>`;
 }
 
-// "1,850 kcal" or "1,850 kcal − 200 kcal from 8,000 steps = 1,650 kcal net"
+// "1,850 kcal" or "1,850 kcal − 200 kcal from 8,000 steps = 1,650 kcal net",
+// then " · 142 g protein" if protein was logged.
 function describeDay(log) {
-  if (!log.steps) return `${fmtKcal(log.calories)} kcal`;
+  const protein = log.protein != null ? ` · ${log.protein} g protein` : "";
+  if (!log.steps) return `${fmtKcal(log.calories)} kcal${protein}`;
   const burned = stepKcal(log.steps);
-  return `${fmtKcal(log.calories)} kcal − ${fmtKcal(burned)} kcal from ${fmtKcal(log.steps)} steps = ${fmtKcal(log.calories - burned)} kcal net`;
+  return `${fmtKcal(log.calories)} kcal − ${fmtKcal(burned)} kcal from ${fmtKcal(log.steps)} steps = ${fmtKcal(log.calories - burned)} kcal net${protein}`;
 }
 
 // What earned a tier, in words, for its tooltip.
@@ -831,10 +853,13 @@ $("log-form").addEventListener("submit", async (e) => {
         p_date: today(),
         // Only sent when filled in; blank keeps any steps already logged today.
         ...($("steps").value !== "" && { p_steps: Number($("steps").value) }),
+        // The same for protein, which only some passes need.
+        ...($("protein").value !== "" && { p_protein: Number($("protein").value) }),
       })
     );
     $("calories").value = "";
     $("steps").value = "";
+    $("protein").value = "";
     $("log-details").open = false;
     show();
   } catch (err) {
