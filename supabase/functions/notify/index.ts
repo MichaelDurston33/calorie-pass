@@ -51,8 +51,8 @@ function dailyPick(tools: string[], date: string) {
   return sorted[hash % sorted.length];
 }
 
-// From 29 Dec 2026 Michael's calorie pass also needs at least 125 g of protein
-// a day (145 g, less 20 g of leeway). Keep in step with `protein` in passes.js.
+// From 29 Dec 2026 Michael's Protein pass needs at least 125 g of protein a day
+// (145 g, less 20 g of leeway). Keep in step with `protein` in passes.js.
 const PROTEIN_FROM = "2026-12-29";
 const PROTEIN_NEEDS = 125;
 const proteinSoFar = (p: Player, day: string) => (p.logs ?? []).find((l) => l.date === day)?.protein ?? null;
@@ -90,6 +90,11 @@ const CHEERS: Record<string, (t: string) => string[]> = {
     `A pomodoro or two of ${t} today keeps the streak alive!`,
     `Your ${t} streak is counting on you today. You've got this!`,
     `${t} time! Every pomodoro counts. 📚`,
+  ],
+  protein: () => [
+    "Get that protein in today! 🍗",
+    "Protein streak check: you've got this! 🍗",
+    "A protein-packed meal keeps the streak alive. 💪",
   ],
   checkin: () => [
     "Don't forget your tablets today! 💊",

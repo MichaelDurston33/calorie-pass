@@ -9,12 +9,12 @@ is one Supabase Edge Function, for group photos.
 
 - Your tier on a battle pass is your **streak**: how many days in a row you've logged.
 - Miss a day and your streak goes back to 0.
-- **Michael's protein (from 29 Dec 2026):** on his calorie pass a day also needs at least **125 g of
-  protein**: Yazio's goal of 145 g, with 20 g of leeway below it (there's no upper limit). A finished day
-  that's short, or has no protein logged, counts as a missed day: a streak freeze covers it if there is one,
-  otherwise the streak resets. During Bee Jim Hardcore Mode it resets the streak, like any missed day. Today
-  is never judged, because it isn't over. His card shows today's protein (🍗), the Yazio sync sends it every
-  night with the calories, and the log form has a protein box for corrections.
+- **Michael's Protein pass (from 29 Dec 2026):** a timeline of its own on his card (🍗 Protein), separate
+  from his calories. A day counts once it has at least **125 g of protein**: Yazio's goal of 145 g, with
+  20 g of leeway below it (there's no upper limit). A finished day that's short, or has no protein logged,
+  breaks only the protein streak (a freeze covers it if there is one). Hardcore Mode doesn't apply, and
+  today is never judged, because it isn't over. The Yazio sync sends protein every night with the calories,
+  and the log form has a protein box for corrections. No prizes.
 - **Bee Jim Hardcore Mode:** once you've both opted in, it's on for 7 days, starting that day.
   Logging more than your goal during it also sends your streak back to 0. It only affects calorie passes.
 - **Michael's Chinese pass:** a second timeline on Michael's card (📚 Chinese), with its own streak, separate

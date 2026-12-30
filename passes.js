@@ -52,13 +52,14 @@
 // `goal`: during Bee Jim Hardcore Mode, logging more than this resets your streak.
 // To change it from a given day without affecting earlier days, list the changes:
 //   goal: [{ kcal: 1937 }, { from: "2026-10-03", kcal: 1800 }]
-// `protein` (a calorie pass only): from its `from` date, a logged day only
-// counts towards the streak once its protein is at least `grams` minus
-// `leeway`; a finished day short of that counts as a missed day (see rules.js).
-// Like `goal`, it's a list of changes, so a new entry never affects earlier days:
+// `protein` makes it a protein pass: from its `from` date, a day counts once
+// its logged protein is at least `grams` minus `leeway` (see rules.js). It's a
+// timeline of its own, so falling short never touches the calorie streak, and
+// Hardcore Mode doesn't apply. Like `goal`, it's a list of changes, so a new
+// entry never affects earlier days:
 //   protein: [{ from: "2026-12-29", grams: 145, leeway: 20 }]
-// The nightly Yazio sync sends each day's protein; it can also be typed into
-// the log form.
+// The protein comes in with the calories: the nightly Yazio sync sends it, and
+// it can be typed into the log form.
 // Each prize earned is a token to spend. Tap your token count on your pass to
 // use one; it's recorded with the date.
 // `journal`: gives that person a photo journal (see journal.js). Entries can be
@@ -151,9 +152,6 @@ export const PASSES = {
     {
       emoji: "🧌",
       goal: [{ kcal: 1900 }, { from: "2026-10-20", kcal: 2100 }, { from: "2026-11-25", kcal: 2300 }],
-      // From 29 Dec 2026 a day also needs protein: Yazio's goal of 145 g, with
-      // 20 g of leeway below it (any amount above is fine), so at least 125 g.
-      protein: [{ from: "2026-12-29", grams: 145, leeway: 20 }],
       // Drampa blue and Drampa beige
       colors: {
         bg: "#f4efe1", // panel
@@ -166,6 +164,22 @@ export const PASSES = {
         prizeInk: "#f4efe1",
       },
       prizes: [{ every: 20, name: "Takeaway", icon: "🥡" }],
+    },
+    {
+      // Protein, as its own timeline (from 29 Dec 2026): Yazio's goal of 145 g,
+      // with 20 g of leeway below it (any amount above is fine), so a day needs
+      // at least 125 g. No prizes, just the streak. Keep PROTEIN_FROM and
+      // PROTEIN_NEEDS in supabase/functions/notify in step with this.
+      title: "Protein",
+      emoji: "🍗",
+      protein: [{ from: "2026-12-29", grams: 145, leeway: 20 }],
+      // Warm amber, beside the teal calories and the indigo Chinese
+      colors: {
+        ink: "#8a4b14",
+        line: "#c9813a",
+        node: "#b86f2a",
+      },
+      prizes: [],
     },
     {
       // Chinese study, separate from calories. The e-reader has sent 25-minute

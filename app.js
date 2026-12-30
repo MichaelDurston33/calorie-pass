@@ -112,7 +112,8 @@ function showMain(me) {
 
   const goalToday = goalOn(caloriePass(me)?.goal, day);
   const todays = me.logs.find((l) => l.date === day);
-  const proteinToday = proteinNeededOn(caloriePass(me)?.protein, day);
+  // The protein box shows while you have a protein pass running.
+  const proteinToday = proteinNeededOn(proteinPass(me)?.protein, day);
   $("protein-field").hidden = proteinToday === null;
   $("log-summary").textContent = proteinToday === null ? "Log calories and steps" : "Log calories, steps and protein";
   $("me").textContent = displayName(me);
@@ -341,12 +342,15 @@ function renderPass(player, pass, day, first) {
     todayChips = checkedIn(player, pass, day)
       ? `<span class="today is-done">${escapeHtml(`${pass.emoji ?? "✓"} Done today`)}</span>`
       : `<span class="today">Not done today</span>`;
+  } else if (pass.protein) {
+    const needs = proteinNeededOn(pass.protein, day);
+    todayChips = needs === null
+      ? `<span class="today">Starts ${escapeHtml(fmtDay([pass.protein].flat()[0].from))}</span>`
+      : proteinChip(player.logs.find((l) => l.date === day), needs);
   } else {
-    const log = player.logs.find((l) => l.date === day);
-    todayChips = log
+    todayChips = player.logs.some((l) => l.date === day)
       ? `<span class="today is-done">✓ Logged today</span>`
       : `<span class="today">Not logged today</span>`;
-    todayChips += proteinChip(log, proteinNeededOn(pass.protein, day));
   }
   const goalToday = goalOn(pass.goal, day);
   const showGoal = goalToday && hardcorePeriodOn(day, hardcore.periods);
@@ -483,14 +487,18 @@ function renderTier(t, log, streak, rewards, pass) {
     </li>`;
 }
 
-// Today's protein, when the pass needs some: "🍗 142 g protein" once there's
-// enough, "🍗 98 g protein, 27 g to go" while there isn't.
+// Today's protein on a protein pass: "✓ 142 g today" once there's enough,
+// "98 g so far, 27 g to go" while there isn't.
 function proteinChip(log, needs) {
-  if (needs === null) return "";
   const grams = log?.protein;
-  if (grams == null) return ` <span class="today">${escapeHtml(`🍗 Needs ${needs} g protein`)}</span>`;
-  if (grams >= needs) return ` <span class="today is-done">${escapeHtml(`🍗 ${grams} g protein`)}</span>`;
-  return ` <span class="today">${escapeHtml(`🍗 ${grams} g protein, ${needs - grams} g to go`)}</span>`;
+  if (grams == null) return `<span class="today">${escapeHtml(`Needs ${needs} g today`)}</span>`;
+  if (grams >= needs) return `<span class="today is-done">${escapeHtml(`✓ ${grams} g today`)}</span>`;
+  return `<span class="today">${escapeHtml(`${grams} g so far, ${needs - grams} g to go`)}</span>`;
+}
+
+// Their protein pass, if they have one.
+function proteinPass(player) {
+  return passesFor(player).find((pass) => pass.protein);
 }
 
 // Tier 0: what ended the last streak, so it stays visible to both of you.
@@ -507,19 +515,23 @@ function renderReset(reset, pass, player) {
     title = `Streak reset: no reps logged on ${fmtDay(reset.date)}`;
   } else if (pass.checkin) {
     title = `Streak reset: ${fmtDay(reset.date)} wasn't ticked off`;
-  } else if (reset.needs != null) {
+  } else if (pass.protein) {
+    const needs = proteinNeededOn(pass.protein, reset.date);
+    const grams = player.logs.find((l) => l.date === reset.date)?.protein;
     title =
-      reset.protein == null
-        ? `Streak reset: no protein logged on ${fmtDay(reset.date)}, and it needed ${reset.needs} g`
-        : `Streak reset: only ${reset.protein} g of protein on ${fmtDay(reset.date)}, short of the ${reset.needs} g needed`;
+      grams == null
+        ? `Streak reset: no protein logged on ${fmtDay(reset.date)}, and it needed ${needs} g`
+        : `Streak reset: only ${grams} g of protein on ${fmtDay(reset.date)}, short of the ${needs} g needed`;
   } else {
     title = `Streak reset: nothing logged on ${fmtDay(reset.date)}`;
   }
+  // On a protein pass, a day short of protein shows what it did have.
+  const shortBy = pass.protein ? player.logs.find((l) => l.date === reset.date)?.protein : undefined;
   return `
     <li class="tier reset" title="${escapeHtml(title)}">
       <span class="tier-num">0</span>
       <span class="rail"><span class="node">💥</span></span>
-      ${renderEntry(reset.missed ? "Missed" : fmtKcal(reset.calories), reset.needs != null ? `🍗 ${reset.protein ?? 0} g` : "", reset.date)}
+      ${renderEntry(reset.missed ? "Missed" : fmtKcal(reset.calories), shortBy != null ? `${shortBy} g` : "", reset.date)}
     </li>`;
 }
 
@@ -537,6 +549,7 @@ function describeLog(log, pass) {
   if (pass.study) return describeStudy(log, pass);
   if (pass.workout) return `${fmtKcal(log.reps)} reps`;
   if (pass.checkin) return "done ✓";
+  if (pass.protein) return `${log.protein} g protein`;
   return describeDay(log);
 }
 
@@ -545,6 +558,7 @@ function logEntry(log, pass) {
   if (pass.study) return studyEntry(log, pass);
   if (pass.workout) return [fmtKcal(log.reps), "reps"];
   if (pass.checkin) return [pass.emoji ?? "✓", ""];
+  if (pass.protein) return [`${log.protein} g`, ""];
   return calorieEntry(log);
 }
 
@@ -916,7 +930,7 @@ $("passes").addEventListener("submit", async (e) => {
 // encouraging notification from you about that timeline (calories, study or
 // workout; the notify function picks the words).
 function renderNudge(player, pass) {
-  const about = pass.study ? "study" : pass.workout ? "workout" : pass.checkin ? "checkin" : "calories";
+  const about = pass.study ? "study" : pass.workout ? "workout" : pass.checkin ? "checkin" : pass.protein ? "protein" : "calories";
   return `
     <div class="nudge">
       <button type="button" data-nudge="${player.id}" data-name="${escapeHtml(player.name)}" data-about="${about}" data-title="${escapeHtml(pass.title ?? "")}">💪 Motivate!</button>

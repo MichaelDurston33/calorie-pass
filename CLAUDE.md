@@ -76,7 +76,10 @@ What counts as a day depends on the pass (`passDays`):
 - **A check-in pass** (`checkin: "tablets"`, Abbie's Take tablets) counts each day with a row in `checkins` of
   that `kind`. The owner ticks it off with the pill button (`renderCheckin`), which calls `submit_checkin`
   (`p_done` false unticks) for today or yesterday.
-- `isCaloriePass` in `rules.js` tells calorie passes apart from study, workout and check-in passes; only
+- **A protein pass** (`protein: [{ from, grams, leeway }]`, Michael's 🍗 Protein) counts each calorie log whose
+  `protein` is at least `grams - leeway` (`proteinOk`). It has no data of its own: protein rides on
+  `calorie_logs.protein`, sent by the Yazio sync or the log form's protein box.
+- `isCaloriePass` in `rules.js` tells calorie passes apart from study, workout, check-in and protein passes; only
   calorie passes get Hardcore Mode and supply the Hardcore goal.
 - **Daily pick:** a study setting with `pick` instead of `needs` (Michael's Chinese pass, from 8 Dec 2026) needs
   one tool a day, chosen by `dailyPick` (an FNV hash of the date, so it's deterministic). The `notify`
@@ -143,8 +146,11 @@ Not everything goes through this site, so keep these signatures stable or update
   (Fly.io), which overwrites the calories with Yazio's figure. Since 29 Dec 2026 it also sends `p_protein` (grams,
   from Yazio); a blank `p_protein` or `p_steps` keeps what's already logged. The sync retries without
   `p_protein` if the database doesn't know it yet.
-- Michael's protein rule is in two places: `protein` on his calorie pass in `passes.js` (what counts), and
-  `PROTEIN_FROM` / `PROTEIN_NEEDS` in `supabase/functions/notify/index.ts` (the 9pm reminder). Keep them the same.
+- Michael's protein rule is in two places: `protein` on his **Protein pass** in `passes.js` (what counts:
+  `passDays` keeps the calorie logs whose `protein` reaches `proteinNeededOn`), and `PROTEIN_FROM` /
+  `PROTEIN_NEEDS` in `supabase/functions/notify/index.ts` (the 9pm reminder). Keep them the same. Protein
+  never affects the calorie streak; it was briefly part of the calorie pass (29–30 Dec 2026) before getting
+  its own timeline.
 - `submit_reading`: called by Michael's e-reader when a 25-minute session finishes. It feeds his Chinese study
   pass. The request format is in the README.
 - `submit_study`: the same thing for every other study tool, named in `p_source` (`hsk` for Michael's HSK Book
