@@ -43,9 +43,10 @@ is one Supabase Edge Function, for group photos.
   look over goal in Hardcore until the rest of its steps arrive. He doesn't appear on the Journal tab.
 - **Notifications:** turn them on per phone or computer with the 🔔 card at the bottom of the pass (on an
   iPhone, only from the Home Screen app). You get a 9pm reminder for anything still to do that day
-  (Michael's reading and HSK pomodoros and his protein, Abbie's reps), a nudge when the other person wants to start
-  Hardcore Mode, word when a group photo is ready, and cheers from each other: a 💪 Motivate! button under
-  each of the other person's timelines sends one about that timeline.
+  (Michael's pomodoro and protein, Abbie's reps and tablets), a nudge when the other person wants to start
+  Hardcore Mode, and word when a group photo is ready. You can also message each other: the 🔔 Notify button
+  at the bottom of the other person's card opens a box to write in (up to 140 characters), with one-tap
+  suggestions to fit their timelines. It arrives as "💬 Michael says: …".
 - Prizes you've earned are kept after a reset, and you earn them again as you climb back up.
 - **Tokens:** each prize earned is a token to spend. Tap your token count at the bottom of your pass
   to use one (it's saved with the date) or undo one used by mistake.

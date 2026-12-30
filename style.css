@@ -610,7 +610,24 @@ button.pill-btn:active { transform: translateY(1px); box-shadow: none; }
 }
 .notify-msg { color: var(--accent); font-weight: 600; }
 
-/* The 💪 button under someone else's calorie timeline. */
+/* The 🔔 Notify button, at the bottom of someone else's card. */
+.pass > .nudge {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1.5px dashed var(--pass-border);
+}
+/* Writing the message. */
+.notify-form { display: grid; gap: 8px; padding-bottom: 4px; }
+.notify-form textarea {
+  font: inherit;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  resize: vertical;
+}
+.notify-form .notify-count { margin: 0; font-size: 0.8rem; }
+.notify-form .error { margin: 0; }
+.notify-form .error:empty { display: none; }
 .nudge {
   display: flex;
   flex-wrap: wrap;

@@ -282,6 +282,7 @@ function renderCard(player, day) {
     <section class="pass" style="${escapeHtml(themeStyle(main.colors))}">
       ${renderPass(player, main, day, true)}
       ${others.map((pass) => renderPass(player, pass, day, false)).join("")}
+      ${myId && !isMe(player) ? renderNotifyButton(player) : ""}
     </section>`;
 }
 
@@ -380,7 +381,6 @@ function renderPass(player, pass, day, first) {
         <button class="scroll-btn" type="button" data-dir="1" aria-label="Scroll forward">›</button>
       </div>
       ${renderFooter(streak, pass.prizes, upcoming, tokensFor(player, day).filter((t) => t.pass === pass), isMe(player))}
-      ${myId && !isMe(player) ? renderNudge(player, pass) : ""}
     </div>`;
 }
 
@@ -926,42 +926,106 @@ $("passes").addEventListener("submit", async (e) => {
   }
 });
 
-// Under each of someone else's timelines: a button that sends them an
-// encouraging notification from you about that timeline (calories, study or
-// workout; the notify function picks the words).
-function renderNudge(player, pass) {
-  const about = pass.study ? "study" : pass.workout ? "workout" : pass.checkin ? "checkin" : pass.protein ? "protein" : "calories";
+// ---------- Notify ----------
+// At the bottom of someone else's card: a 🔔 Notify button that opens a box
+// for writing them a message, sent as a notification from you. Suggestions
+// to fit their timelines fill the box with one tap, to send as they are or edit.
+
+const MESSAGE_MAX = 140; // the notify function cuts anything longer
+
+function renderNotifyButton(player) {
   return `
     <div class="nudge">
-      <button type="button" data-nudge="${player.id}" data-name="${escapeHtml(player.name)}" data-about="${about}" data-title="${escapeHtml(pass.title ?? "")}">💪 Motivate!</button>
+      <button type="button" data-notify-to="${player.id}">🔔 Notify ${escapeHtml(player.name)}</button>
       <span class="nudge-msg" role="status"></span>
     </div>`;
 }
 
-async function sendNudge(button) {
-  const msg = button.parentElement.querySelector(".nudge-msg");
-  const name = button.dataset.name;
-  button.disabled = true;
+// One-tap suggestions for a message to `player`, from what their timelines are about.
+function suggestionsFor(player) {
+  const ideas = ["You've got this! 💪", "Proud of you! ❤️"];
+  for (const pass of passesFor(player)) {
+    if (pass.study) ideas.push(`A pomodoro of ${pass.title ?? "study"} today keeps the streak alive! 📚`);
+    else if (pass.workout) ideas.push(`Time to ${(pass.title ?? "work out").toLowerCase()}! Log those reps today. 🏋️`);
+    else if (pass.checkin) ideas.push(`Don't forget your ${(pass.title ?? "check-in").replace(/^Take /i, "").toLowerCase()} today! ${pass.emoji ?? ""}`.trim());
+    else if (pass.protein) ideas.push("Get that protein in today! 🍗");
+    else ideas.push("Stick to your calories today!", "Bee Jim is watching... stay under your goal! 🐝");
+  }
+  return ideas;
+}
+
+let notifyTo = null; // the player the message box is for
+
+function openNotifySheet(player) {
+  notifyTo = player;
+  const dialog = $("notify-dialog");
+  dialog.setAttribute("style", themeStyle(mainPass(player).colors));
+  dialog.innerHTML = `
+    <form id="notify-form" class="notify-form">
+      <div class="sheet-bar">
+        <h2>${escapeHtml(`🔔 Notify ${player.name}`)}</h2>
+        <button class="sheet-close" type="button" data-close aria-label="Close">✕</button>
+      </div>
+      <label for="notify-text">Your message</label>
+      <textarea id="notify-text" rows="3" maxlength="${MESSAGE_MAX}" placeholder="Write something nice…" required></textarea>
+      <p class="muted notify-count"><span id="notify-left">${MESSAGE_MAX}</span> characters left</p>
+      <div class="g-ideas">
+        ${suggestionsFor(player).map((s) => `<button type="button" class="g-idea" data-suggest="${escapeHtml(s)}">${escapeHtml(s)}</button>`).join("")}
+      </div>
+      <p class="error" id="notify-send-error"></p>
+      <button type="submit" id="notify-send" class="notify-on" disabled>Send to ${escapeHtml(player.name)}</button>
+    </form>`;
+  dialog.showModal();
+  $("notify-text").focus();
+}
+
+function updateNotifyForm() {
+  const text = $("notify-text").value;
+  $("notify-left").textContent = MESSAGE_MAX - text.length;
+  $("notify-send").disabled = !text.trim();
+}
+
+$("notify-dialog").addEventListener("click", (e) => {
+  const dialog = $("notify-dialog");
+  if (e.target === dialog || e.target.closest("[data-close]")) return dialog.close(); // backdrop or ✕
+  const idea = e.target.closest("[data-suggest]");
+  if (idea) {
+    $("notify-text").value = idea.dataset.suggest;
+    updateNotifyForm();
+    $("notify-text").focus();
+  }
+});
+$("notify-dialog").addEventListener("input", () => updateNotifyForm());
+
+$("notify-dialog").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const player = notifyTo;
+  const send = $("notify-send");
+  send.disabled = true;
+  $("notify-send-error").textContent = "";
   try {
     const { sent, devices } = await callFunction("notify", {
       code,
-      kind: "nudge",
+      kind: "message",
       playerId: Number(myId),
-      to: Number(button.dataset.nudge),
-      about: button.dataset.about,
-      title: button.dataset.title,
+      to: player.id,
+      message: $("notify-text").value.trim(),
     });
-    msg.textContent = sent
-      ? `Sent to ${name}! 💪`
-      : devices
-      ? `Couldn't reach ${name}'s phone. Try again later.`
-      : `${name} hasn't turned on notifications yet.`;
+    if (!sent) {
+      $("notify-send-error").textContent = devices
+        ? `Couldn't reach ${player.name}'s phone. Try again later.`
+        : `${player.name} hasn't turned on notifications yet.`;
+      send.disabled = false;
+      return;
+    }
+    $("notify-dialog").close();
+    const status = document.querySelector(`[data-notify-to="${player.id}"]`)?.parentElement.querySelector(".nudge-msg");
+    if (status) status.textContent = `Sent to ${player.name}! 💬`;
   } catch (err) {
-    msg.textContent = `Couldn't send: ${err.message}`;
+    $("notify-send-error").textContent = `Couldn't send: ${err.message}`;
+    send.disabled = false;
   }
-  // A minute before the next one, so it stays a cheer and not a nag.
-  setTimeout(() => (button.disabled = false), 60_000);
-}
+});
 
 // The pill button (and its Undo / "Forgot yesterday?") on your own check-in pass.
 async function sendCheckin(button) {
@@ -986,8 +1050,8 @@ async function sendCheckin(button) {
 $("passes").addEventListener("click", (e) => {
   const checkin = e.target.closest("[data-checkin]");
   if (checkin) return sendCheckin(checkin);
-  const nudge = e.target.closest("[data-nudge]");
-  if (nudge) return sendNudge(nudge);
+  const notify = e.target.closest("[data-notify-to]");
+  if (notify) return openNotifySheet(players.find((p) => p.id === Number(notify.dataset.notifyTo)));
   const token = e.target.closest("[data-token]");
   if (token) return openTokenSheet(token.dataset.token);
   const button = e.target.closest(".scroll-btn");

@@ -5,9 +5,9 @@
 // off, like group-photo). Every request carries the shared code, which is
 // checked by asking the database for get_state. What's sent depends on `kind`:
 //   test        - "Notifications are on!" to playerId (sent right after turning them on)
-//   nudge       - an encouraging message from playerId to player `to` (a 💪 Motivate!
-//                 button), about the timeline it was under: `about` is calories,
-//                 study or workout, and `title` its name
+//   message     - a message from playerId to player `to`, written in the 🔔 Notify
+//                 box on their card (`message`, up to MESSAGE_MAX characters)
+//   nudge       - the old 💪 Motivate! cheer, for pages that haven't refreshed yet
 //   hardcore    - playerId opted in to Bee Jim Hardcore Mode: tells the others, or
 //                 that it has started (sent by set_hardcore_optin)
 //   group-photo - playerId's group photo is ready (sent by finish_group_photo)
@@ -75,39 +75,13 @@ const EVENING: Record<string, { missing: (p: Player, day: string) => boolean; te
   ],
 };
 
-// The 💪 Motivate! buttons' messages, one picked at random, for the kind of
-// timeline it was pressed under. `t` is that timeline's title ("Chinese",
-// "Lift weights").
-const CHEERS: Record<string, (t: string) => string[]> = {
-  calories: () => [
-    "Stick to your calories today. You've got this!",
-    "Every day counts. Keep that streak alive!",
-    "Bee Jim is watching... stay under your goal! 🐝",
-    "You're doing brilliantly. Stay on track today!",
-    "One good day at a time. Stick to your goal!",
-  ],
-  study: (t) => [
-    `A pomodoro or two of ${t} today keeps the streak alive!`,
-    `Your ${t} streak is counting on you today. You've got this!`,
-    `${t} time! Every pomodoro counts. 📚`,
-  ],
-  protein: () => [
-    "Get that protein in today! 🍗",
-    "Protein streak check: you've got this! 🍗",
-    "A protein-packed meal keeps the streak alive. 💪",
-  ],
-  checkin: () => [
-    "Don't forget your tablets today! 💊",
-    "Tablet time! Keep that streak going. 💊",
-    "A little reminder: have you taken your tablets today? 💊",
-  ],
-  workout: (t) => [
-    `Time to ${t.toLowerCase()}! Log those reps today. 🏋️`,
-    `Your ${t.toLowerCase()} streak is counting on you. Go get it!`,
-    `Every rep counts. Keep the ${t.toLowerCase()} streak going! 💪`,
-  ],
-};
-const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)];
+// The longest message the 🔔 Notify box can send (the page stops at the same length).
+const MESSAGE_MAX = 140;
+
+// A message as written, tidied: one line of plain text, cut to MESSAGE_MAX.
+function tidyMessage(text: unknown) {
+  return String(text ?? "").replace(/\s+/g, " ").trim().slice(0, MESSAGE_MAX);
+}
 
 // ---------- The function ----------
 
@@ -162,8 +136,7 @@ async function handleRequest(req: Request): Promise<Response> {
     return reply({ message: (err as Error).message }, 403);
   }
 
-  const nudge = { about: String(input?.about ?? "calories"), title: String(input?.title ?? "").slice(0, 40) };
-  const messages = compose(kind, Number(playerId), Number(to), state, input?.force === true, new Date(), nudge);
+  const messages = compose(kind, Number(playerId), Number(to), state, input?.force === true, new Date(), tidyMessage(input?.message));
   if (!messages) return reply({ message: `Unknown kind: ${kind}` }, 400);
   if (!messages.length) return reply({ sent: 0, devices: 0 });
 
@@ -191,9 +164,9 @@ async function handleRequest(req: Request): Promise<Response> {
   return reply({ sent, devices: subs.length, problems });
 }
 
-// What to send, and to whom. null for an unknown kind.
-// `nudge` says which timeline a 💪 Motivate! button was under.
-export function compose(kind: string, playerId: number, to: number, state: { players: Player[]; hardcore: { periods: { start: string; end: string }[] } }, force = false, now = new Date(), nudge = { about: "calories", title: "" }): Message[] | null {
+// What to send, and to whom. null for an unknown kind. `message` is what was
+// written in a 🔔 Notify box (kind "message").
+export function compose(kind: string, playerId: number, to: number, state: { players: Player[]; hardcore: { periods: { start: string; end: string }[] } }, force = false, now = new Date(), message = ""): Message[] | null {
   const players = state.players;
   const name = (id: number) => players.find((p) => p.id === id)?.name ?? "Someone";
   const others = players.filter((p) => p.id !== playerId);
@@ -202,10 +175,12 @@ export function compose(kind: string, playerId: number, to: number, state: { pla
   switch (kind) {
     case "test":
       return [{ to: playerId, title: "🔔 Notifications are on!", body: "Calorie Pass will let you know when something needs you." }];
-    case "nudge": {
-      const cheers = (CHEERS[nudge.about] ?? CHEERS.calories)(nudge.title || "study");
-      return [{ to, title: `💪 ${name(playerId)} is cheering you on!`, body: pick(cheers) }];
-    }
+    case "message":
+      if (!message || !players.some((p) => p.id === to)) return [];
+      return [{ to, title: `💬 ${name(playerId)} says:`, body: message }];
+    case "nudge":
+      // From the old 💪 Motivate! buttons, on a page that hasn't refreshed yet.
+      return [{ to, title: `💪 ${name(playerId)} is cheering you on!`, body: "Keep going, you've got this!" }];
     case "hardcore": {
       const started = state.hardcore.periods.some((h) => h.start <= today && today <= h.end);
       return others.map((p) =>
