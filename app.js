@@ -1,5 +1,5 @@
 import { FREEZE_EVERY, PASSES, STUDY_TOOLS, TIMELINE_LENGTH } from "./passes.js";
-import { addDays, goalOn, hardcorePeriodOn, isCaloriePass, netCalories, playPass, pomodoros, prizesAt, proteinNeededOn, stepKcal, studyDays, studyOn, studyRuleOn, tokensLeft, tokensUsed, unlocksAt } from "./rules.js";
+import { addDays, anyOneOn, goalOn, hardcorePeriodOn, isCaloriePass, netCalories, playPass, pomodoros, prizesAt, proteinNeededOn, stepKcal, studyDays, studyOn, studyRuleOn, tokensLeft, tokensUsed, unlocksAt } from "./rules.js";
 import { $, callFunction, escapeHtml, fmtDay, rpc, today, worth } from "./util.js";
 import { initJournal, openEditor, openGroupMaker, renderJournal } from "./journal.js";
 import { initNotifications, renderNotifications } from "./notifications.js";
@@ -318,20 +318,35 @@ function renderPass(player, pass, day, first) {
   if (pass.study) {
     const sessions = studyDays(player).find((d) => d.date === day)?.sessions ?? {};
     const needs = needsOn(pass, day);
-    // On a "pick" day, say it was the 🎲 that chose.
-    const picked = studyRuleOn(pass.study, day)?.pick ? `<span class="today">🎲 Today's pick:</span> ` : "";
-    todayChips = picked + needs
-      .map(([tool, minutes]) => {
-        const t = toolInfo(tool);
-        const done = pomodoros(sessions[tool], minutes);
-        return done
-          ? `<span class="today is-done">${escapeHtml(`${t.icon} ${t.done}${done > 1 ? ` ×${done}` : ""}`)}</span>`
-          : `<span class="today">${escapeHtml(`${t.icon} ${t.todo}`)}</span>`;
-      })
-      .join(" ");
+    const anyOne = anyOneOn(pass.study, day);
+    const chip = ([tool, minutes]) => {
+      const t = toolInfo(tool);
+      const done = pomodoros(sessions[tool], minutes);
+      return done
+        ? `<span class="today is-done">${escapeHtml(`${t.icon} ${t.done}${done > 1 ? ` ×${done}` : ""}`)}</span>`
+        : `<span class="today">${escapeHtml(`${t.icon} ${t.todo}`)}</span>`;
+    };
+    if (anyOne) {
+      // Any one tool will do: once one's done, show what was; until then, the choice.
+      const done = needs.filter(([tool, minutes]) => pomodoros(sessions[tool], minutes));
+      const choices = `${needs.map(([tool, minutes]) => `a ${minutes}-minute ${toolInfo(tool).name}`).join(", ")} session`;
+      todayChips = done.length
+        ? done.map(chip).join(" ")
+        : `<span class="today" title="${escapeHtml(`Any one of these does: ${choices}`)}">${escapeHtml(
+            `Any one today: ${needs.map(([tool]) => toolInfo(tool).icon).join(" ")}`
+          )}</span>`;
+    } else {
+      // On a "pick" day, say it was the 🎲 that chose.
+      const picked = studyRuleOn(pass.study, day)?.pick ? `<span class="today">🎲 Today's pick:</span> ` : "";
+      todayChips = picked + needs.map(chip).join(" ");
+    }
     if (pass.bank && day >= pass.bank.from) {
-      const saved = needs.map(([tool]) => `${toolInfo(tool).icon} ${bank[tool] ?? 0}`).join(" · ");
-      const title = "Extra pomodoros you've done. One is used automatically to cover a day that's missing that pomodoro.";
+      // Any banked pomodoro covers an "any one" day, so the total is what counts.
+      const perTool = needs.map(([tool]) => `${toolInfo(tool).icon} ${bank[tool] ?? 0}`).join(" · ");
+      const saved = anyOne ? String(needs.reduce((n, [tool]) => n + (bank[tool] ?? 0), 0)) : perTool;
+      const title = anyOne
+        ? `Extra pomodoros you've done (${perTool}). One is used automatically to cover a day with no pomodoro.`
+        : "Extra pomodoros you've done. One is used automatically to cover a day that's missing that pomodoro.";
       todayChips += `<span class="today bank" title="${escapeHtml(title)}">${escapeHtml(`🏦 Banked: ${saved}`)}</span>`;
     }
   } else if (pass.workout) {
@@ -509,8 +524,11 @@ function renderReset(reset, pass, player) {
   } else if (pass.study) {
     // Just the pomodoros that day was missing, not everything it needed.
     const sessions = studyDays(player).find((d) => d.date === reset.date)?.sessions ?? {};
-    const missing = needsOn(pass, reset.date).filter(([tool, minutes]) => !pomodoros(sessions[tool], minutes));
-    title = `Streak reset: ${fmtDay(reset.date)} didn't have ${describeNeeds(missing)}`;
+    const needs = needsOn(pass, reset.date);
+    const missing = needs.filter(([tool, minutes]) => !pomodoros(sessions[tool], minutes));
+    title = anyOneOn(pass.study, reset.date)
+      ? `Streak reset: ${fmtDay(reset.date)} didn't have a session from any of ${list(needs.map(([tool]) => toolInfo(tool).name), "or")}`
+      : `Streak reset: ${fmtDay(reset.date)} didn't have ${describeNeeds(missing)}`;
   } else if (pass.workout) {
     title = `Streak reset: no reps logged on ${fmtDay(reset.date)}`;
   } else if (pass.checkin) {
@@ -567,9 +585,23 @@ function calorieEntry(log) {
   return [fmtKcal(log.calories), log.steps ? `👟 −${fmtKcal(stepKcal(log.steps))}` : ""];
 }
 
-// What a study pass needed on `date`, as [tool, minutes] pairs.
+// What a study pass needed on `date`, as [tool, minutes] pairs. On an "any
+// one" day (anyOneOn), these are the choices, and one of them was enough.
 function needsOn(pass, date) {
   return Object.entries(studyOn(pass.study, date) ?? {});
+}
+
+// What a study day was made of, as [tool, minutes] pairs: everything it
+// needed, or on an "any one" day just the tools that were done (or banked).
+function doneOn(log, pass) {
+  const needs = needsOn(pass, log.date);
+  if (!anyOneOn(pass.study, log.date)) return needs;
+  return needs.filter(([tool, minutes]) => log.banked?.includes(tool) || minutesOn(log, tool, minutes));
+}
+
+// "a", "a and b", "a, b and c" (or "a, b or c").
+function list(items, last = "and") {
+  return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} ${last} ${items.at(-1)}`;
 }
 
 // How a study tool is shown (STUDY_TOOLS in passes.js). Unknown ones still show, plainly.
@@ -583,18 +615,20 @@ function minutesOn(log, tool, minutes) {
 }
 
 // The lines under a study tier: "25 min", or "📖 25" and "📝 25" when the day
-// needed several tools. A tool covered by a banked pomodoro shows 🏦.
+// needed several tools. A tool covered by a banked pomodoro shows 🏦. An "any
+// one" day shows the tools that were used ("📝 25"), or "🏦 banked".
 function studyEntry(log, pass) {
-  const needs = needsOn(pass, log.date);
+  const needs = doneOn(log, pass);
   const show = ([tool, minutes]) => (log.banked?.includes(tool) ? "🏦" : minutesOn(log, tool, minutes));
-  if (needs.length === 1) return [log.banked?.length ? "🏦 banked" : `${show(needs[0])} min`, ""];
+  if (log.banked?.length && anyOneOn(pass.study, log.date)) return ["🏦 banked", ""];
+  if (needs.length === 1 && !anyOneOn(pass.study, log.date)) return [log.banked?.length ? "🏦 banked" : `${show(needs[0])} min`, ""];
   const lines = needs.map((need) => `${toolInfo(need[0]).icon} ${show(need)}`);
   return [lines[0], lines.slice(1).join(" ")];
 }
 
 // "50 min e-reader + a banked HSK pomodoro"
 function describeStudy(log, pass) {
-  return needsOn(pass, log.date)
+  return doneOn(log, pass)
     .map(([tool, minutes]) =>
       log.banked?.includes(tool)
         ? `a banked ${toolInfo(tool).name} pomodoro`

@@ -385,10 +385,11 @@ end;
 $$;
 
 -- Called by any other study tool when its timer finishes, e.g. the HSK app's
--- pomodoro. p_source is the tool's name, one of the list below (the names in
--- STUDY_TOOLS in passes.js). A misspelt name is turned away, so a tool can't
--- quietly send sessions that never count. p_date is the tool's own local date.
--- Returns that day's longest session from that tool, so it can show it was saved.
+-- pomodoro, Anki ('anki') or the shadowing app ('shadowing'). p_source is the
+-- tool's name, one of the list below (the names in STUDY_TOOLS in passes.js).
+-- A misspelt name is turned away, so a tool can't quietly send sessions that
+-- never count. p_date is the tool's own local date. Returns that day's longest
+-- session from that tool, so it can show it was saved.
 create or replace function submit_study(p_code text, p_player_id int, p_source text, p_date date, p_minutes int default 25)
 returns json
 language plpgsql
@@ -400,7 +401,7 @@ declare
 begin
   perform check_code(p_code);
 
-  if v_source is null or v_source not in ('ereader', 'hsk') then
+  if v_source is null or v_source not in ('ereader', 'hsk', 'anki', 'shadowing') then
     raise exception 'Unknown study tool: %', coalesce(p_source, '(none given)');
   end if;
   if p_date not between current_date - 1 and current_date + 1 then

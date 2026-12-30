@@ -81,9 +81,14 @@ What counts as a day depends on the pass (`passDays`):
   `calorie_logs.protein`, sent by the Yazio sync or the log form's protein box.
 - `isCaloriePass` in `rules.js` tells calorie passes apart from study, workout, check-in and protein passes; only
   calorie passes get Hardcore Mode and supply the Hardcore goal.
-- **Daily pick:** a study setting with `pick` instead of `needs` (Michael's Chinese pass, from 8 Dec 2026) needs
-  one tool a day, chosen by `dailyPick` (an FNV hash of the date, so it's deterministic). The `notify`
-  function's evening reminder has its own copy of `dailyPick`, so keep the two identical.
+- **Daily pick:** a study setting with `pick` instead of `needs` (Michael's Chinese pass, 8–29 Dec 2026) needs
+  one tool a day, chosen by `dailyPick` (an FNV hash of the date, so it's deterministic).
+- **Any one:** a study setting with `any` (Michael's Chinese pass from 30 Dec 2026: ereader, hsk, anki,
+  shadowing) is happy with a pomodoro from any one of its tools (`anyOneOn`). `studyOn` returns the choices,
+  so code that lists what a day needed must check `anyOneOn` first. In `studyRun`, the day's first
+  pomodoro counts, and every other one is banked under its own tool. A missed past day takes one from
+  whichever of its tools has most banked. The `notify` evening reminder's `CHINESE_TOOLS` must list
+  the same tools.
 
 Tokens are worked out as:
 - **tokens left** = earned (from `playStreak`, including any `gift`) − the sum of `token_spends.tokens` over the
@@ -153,9 +158,10 @@ Not everything goes through this site, so keep these signatures stable or update
   its own timeline.
 - `submit_reading`: called by Michael's e-reader when a 25-minute session finishes. It feeds his Chinese study
   pass. The request format is in the README.
-- `submit_study`: the same thing for every other study tool, named in `p_source` (`hsk` for Michael's HSK Book
-  pomodoro). From 20 Nov 2026 his Chinese pass needs both an e-reader and an HSK session each day. It only
-  accepts names in its list, which must match `STUDY_TOOLS` in `passes.js`.
+- `submit_study`: the same thing for every other study tool, named in `p_source`: `hsk` (Michael's HSK Book
+  pomodoro), `anki` and `shadowing` (his shadowing app), from 30 Dec 2026. Each call is one finished
+  session, not a running total. It only accepts names in its list, which must match `STUDY_TOOLS` in
+  `passes.js`.
 
 ### Two views, two modules
 

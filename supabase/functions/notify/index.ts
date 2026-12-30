@@ -42,14 +42,9 @@ type Player = {
 const pomodoro = (p: Player, day: string, source: string) =>
   (p.reading ?? []).some((r) => r.date === day && (r.source ?? "ereader") === source && r.minutes >= 25);
 
-// Michael's Chinese pass needs one pomodoro a day, reading or HSK, picked by
-// the date. A copy of dailyPick in rules.js: keep the two the same.
-function dailyPick(tools: string[], date: string) {
-  const sorted = [...tools].sort();
-  let hash = 2166136261;
-  for (const ch of `calorie-pass:${date}`) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619) >>> 0;
-  return sorted[hash % sorted.length];
-}
+// From 30 Dec 2026 Michael's Chinese pass needs one pomodoro a day from any of
+// these tools, whichever he likes. Keep in step with `study` in passes.js.
+const CHINESE_TOOLS = ["ereader", "hsk", "anki", "shadowing"];
 
 // From 29 Dec 2026 Michael's Protein pass needs at least 125 g of protein a day
 // (145 g, less 20 g of leeway). Keep in step with `protein` in passes.js.
@@ -59,8 +54,7 @@ const proteinSoFar = (p: Player, day: string) => (p.logs ?? []).find((l) => l.da
 
 const EVENING: Record<string, { missing: (p: Player, day: string) => boolean; text: string | ((p: Player, day: string) => string) }[]> = {
   Michael: [
-    { missing: (p, d) => dailyPick(["ereader", "hsk"], d) === "ereader" && !pomodoro(p, d, "ereader"), text: "📖 your reading pomodoro (today's 🎲 pick)" },
-    { missing: (p, d) => dailyPick(["ereader", "hsk"], d) === "hsk" && !pomodoro(p, d, "hsk"), text: "📝 your HSK pomodoro (today's 🎲 pick)" },
+    { missing: (p, d) => !CHINESE_TOOLS.some((tool) => pomodoro(p, d, tool)), text: "📚 a Chinese pomodoro (reading, HSK, Anki or shadowing)" },
     {
       missing: (p, d) => d >= PROTEIN_FROM && (proteinSoFar(p, d) ?? 0) < PROTEIN_NEEDS,
       text: (p, d) => {

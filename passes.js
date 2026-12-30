@@ -18,6 +18,9 @@
 //   `pick` instead of `needs` makes each day need just one of the tools,
 //   chosen at random but the same for everyone that day:
 //     { from: "2026-12-08", pick: { ereader: 25, hsk: 25 } }
+//   `any` instead makes a session from any one of the tools enough, whichever
+//   you feel like that day (and a second one goes in the bank):
+//     { from: "2026-12-30", any: { ereader: 25, hsk: 25, anki: 25 } }
 //   The tools are in STUDY_TOOLS below. Bee Jim Hardcore Mode doesn't apply to
 //   study passes.
 // - `workout: true` makes it a workout pass instead: a day counts once its reps
@@ -87,6 +90,8 @@ export const KCAL_PER_STEP = 0.025;
 export const STUDY_TOOLS = {
   ereader: { name: "e-reader", icon: "📖", done: "Read today", todo: "Not read today" },
   hsk: { name: "HSK", icon: "📝", done: "HSK done today", todo: "No HSK today" },
+  anki: { name: "Anki", icon: "🃏", done: "Anki done today", todo: "No Anki today" },
+  shadowing: { name: "shadowing", icon: "🗣️", done: "Shadowed today", todo: "No shadowing today" },
 };
 
 export const PASSES = {
@@ -193,6 +198,10 @@ export const PASSES = {
         // Both every day was too much: from 8 Dec 2026, each day picks one of
         // them at random (the same pick on every device), and only that's needed.
         { from: "2026-12-08", pick: { ereader: 25, hsk: 25 } },
+        // From 30 Dec 2026 Michael chooses: one 25-minute pomodoro from any of
+        // these does, Anki and the shadowing app included. A second goes in
+        // the bank, whichever tool it's from.
+        { from: "2026-12-30", any: { ereader: 25, hsk: 25, anki: 25, shadowing: 25 } },
       ],
       // Extra pomodoros from 21 Nov 2026 on are saved to cover a missed one.
       bank: { from: "2026-11-21" },

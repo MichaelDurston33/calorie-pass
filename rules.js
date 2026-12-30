@@ -8,7 +8,8 @@
 //   for a workout pass (`workout`) it's logging that day's reps; for a check-in
 //   pass (`checkin`, e.g. Abbie's tablets) it's ticking the day off.
 //   A study setting with `pick` needs just one of its tools each day, chosen
-//   at random by the date (dailyPick).
+//   at random by the date (dailyPick). One with `any` is happy with a session
+//   from whichever of its tools gets used that day (anyOneOn).
 // - Miss a day, in either mode, and your streak goes back to 0.
 //   Unless you have a streak freeze: one is earned every FREEZE_EVERY days of a
 //   streak, and each covers one missed day (used automatically). Freezes are
@@ -109,9 +110,18 @@ export function prizesAt(prizes, tier, date) {
 // oldest first: [{ needs: { ereader: 25 } }, { from: "...", needs: { ereader: 25, hsk: 25 } }].
 // A setting can say `pick: { ereader: 25, hsk: 25 }` instead of `needs`: then
 // each day needs just one of those, chosen at random by dailyPick.
+// Or `any: { ereader: 25, hsk: 25, ... }`: then a session from any one of
+// those tools will do, whichever it is (see anyOneOn). This gives back the
+// tools it lists, of which one is needed.
 export function studyOn(study, date) {
   const s = studyRuleOn(study, date);
-  return s ? s.needs ?? dailyPick(s.pick, date) : null;
+  return s ? s.needs ?? s.any ?? dailyPick(s.pick, date) : null;
+}
+
+// Whether the study setting on `date` is happy with any one of its tools
+// (`any`), rather than needing every tool studyOn gives.
+export function anyOneOn(study, date) {
+  return Boolean(studyRuleOn(study, date)?.any);
 }
 
 // The study setting in force on `date`, if any.
@@ -138,9 +148,11 @@ export function pomodoros(sessions = [], minutes) {
   return sessions.filter((m) => m >= minutes).length;
 }
 
-// Whether a day's sessions ({ tool: [minutes, ...] }) cover everything `needs` asks for.
-export function studied(needs, sessions) {
-  return Boolean(needs) && Object.entries(needs).every(([tool, minutes]) => pomodoros(sessions[tool], minutes) > 0);
+// Whether a day's sessions ({ tool: [minutes, ...] }) cover everything `needs`
+// asks for, or, with `anyOne`, at least one of its tools.
+export function studied(needs, sessions, anyOne = false) {
+  const has = ([tool, minutes]) => pomodoros(sessions[tool], minutes) > 0;
+  return Boolean(needs) && (anyOne ? Object.entries(needs).some(has) : Object.entries(needs).every(has));
 }
 
 // Someone's study sessions as one entry per day, oldest first, with every
@@ -166,6 +178,10 @@ export function studyDays(player) {
 // one of that tool, if every missing tool has one; it then counts as a full
 // day. Otherwise the day is missed (and streak freezes take over) and the bank
 // is left alone. Today isn't over, so it never uses the bank.
+// On an `any` day, one pomodoro from any of its tools is the day's, and every
+// other one is banked. A missed `any` day uses a banked pomodoro of any of its
+// tools: whichever has most saved, to keep some of each for days that need a
+// particular one.
 export function studyRun(pass, player, today) {
   const sessionsOn = new Map(studyDays(player).map((d) => [d.date, d.sessions]));
   const bankFrom = pass.bank?.from;
@@ -179,6 +195,31 @@ export function studyRun(pass, player, today) {
     if (!needs) continue;
     const sessions = sessionsOn.get(date) ?? {};
     const banking = Boolean(bankFrom) && date >= bankFrom;
+
+    if (anyOneOn(pass.study, date)) {
+      // The first of these tools with a pomodoro gives the day's; the rest are extra.
+      let counted = false;
+      for (const [tool, minutes] of Object.entries(needs)) {
+        let done = pomodoros(sessions[tool], minutes);
+        if (done && !counted) {
+          counted = true;
+          done--;
+        }
+        if (banking && done) bank[tool] = (bank[tool] ?? 0) + done;
+      }
+      if (counted) {
+        days.push({ date, sessions, banked: [] });
+      } else if (banking && date < today) {
+        // Stable sort, so a tie goes to the tool listed first.
+        const [tool] = Object.keys(needs).filter((t) => bank[t] > 0).sort((a, b) => bank[b] - bank[a]);
+        if (tool) {
+          bank[tool]--;
+          days.push({ date, sessions, banked: [tool] });
+        }
+      }
+      continue;
+    }
+
     const missing = [];
     for (const [tool, minutes] of Object.entries(needs)) {
       const done = pomodoros(sessions[tool], minutes);

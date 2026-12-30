@@ -18,10 +18,11 @@ is one Supabase Edge Function, for group photos.
 - **Bee Jim Hardcore Mode:** once you've both opted in, it's on for 7 days, starting that day.
   Logging more than your goal during it also sends your streak back to 0. It only affects calorie passes.
 - **Michael's Chinese pass:** a second timeline on Michael's card (📚 Chinese), with its own streak, separate
-  from his calories. **From 8 Dec 2026, a 🎲 picks one each day**: either a 25-minute reading session on the
-  e-reader or a 25-minute HSK pomodoro, and only that one is needed. The pick is worked out from the date, so
-  it's the same on every device and never changes, and the card shows "🎲 Today's pick". From 20 Nov to 7 Dec,
-  each day needed both; from 11 Nov, the e-reader session alone.
+  from his calories. **From 30 Dec 2026, any one 25-minute pomodoro a day will do**, from whichever tool he
+  likes: 📖 the e-reader, 📝 HSK, 🃏 Anki or 🗣️ the shadowing app. Until one's done, the card shows "Any one
+  today", and then which it was. Before that: from 8 Dec to 29 Dec a 🎲 picked reading or HSK each day (worked
+  out from the date, so the same on every device) and only that one counted; from 20 Nov to 7 Dec each day
+  needed both; from 11 Nov, the e-reader session alone.
   Its prizes: £100 at day 7 of a streak, then another £100 every 14 days after that (days 21, 35, 49, ...),
   and a trip to China at day 100. It has its own streak freezes too.
 - **Pomodoro bank (Chinese pass, from 21 Nov 2026):** every extra pomodoro done on a day (a second reading
@@ -29,6 +30,9 @@ is one Supabase Edge Function, for group photos.
   automatically and counts as a full day. The bank is used before any streak freeze, a missed day is only
   covered if every missing pomodoro has one banked, and today never uses the bank (it isn't over yet). The
   card shows what's banked under today's progress, and 🏦 marks a day the bank covered.
+  From 30 Dec, when any one pomodoro does, every pomodoro after the day's first is banked, whichever tool it's
+  from, and a day with none uses any banked one (the tool with the most saved goes first). The card then
+  shows the bank as one total.
 - **Abbie's Lift weights pass (from 23 Nov 2026):** a second timeline on Abbie's card (🏋️‍♀️ Lift weights), with
   its own streak, separate from her calories. A day counts once she logs how many reps she did, in the box on
   that timeline. She can log today, or yesterday the next morning if she forgot, and logging a day again
@@ -111,7 +115,7 @@ apikey: <the publishable key from config.js>
   so a retry can't add a pomodoro to the bank. Two real pomodoros always finish at least 25 minutes apart.
   The one catch: if two sessions are saved offline and then sent together, only one counts.
 
-### HSK, and any other tool
+### HSK, Anki, shadowing, and any other tool
 
 Every other tool sends the same kind of request to `submit_study`, with its name in `p_source`:
 
@@ -123,18 +127,32 @@ apikey: <the publishable key from config.js>
 { "p_code": "<the shared code>", "p_player_id": 1, "p_source": "hsk", "p_date": "2026-11-11", "p_minutes": 25 }
 ```
 
-- `p_source` is the tool's name. Today only `hsk` (and `ereader`) are accepted. Any other name gives
-  `{ "message": "Unknown study tool: ..." }`, so a typo can't quietly send sessions that never count.
+- `p_source` is the tool's name:
+
+  | Tool | `p_source` |
+  | --- | --- |
+  | 📝 HSK Book | `hsk` |
+  | 🃏 Anki | `anki` |
+  | 🗣️ The shadowing app | `shadowing` |
+  | 📖 The e-reader (it can use this too) | `ereader` |
+
+  Any other name gives `{ "message": "Unknown study tool: ..." }`, so a typo can't quietly send sessions
+  that never count.
+- Send **one request per finished session** (a 25-minute pomodoro), not a running total for the day.
+  Each request is one session, and every one of 25 minutes or more is a pomodoro (extras go in the bank). For
+  Anki, that means one request each time another 25 minutes of reviewing is done.
 - `p_date`, `p_minutes`, sending twice and the errors all work as they do for the e-reader.
-- Success is HTTP 200 with `{ "date": ..., "source": "hsk", "minutes": ... }` (that day's longest session
+- Success is HTTP 200 with `{ "date": ..., "source": "anki", "minutes": ... }` (that day's longest session
   from that tool).
 
-**What a day needs** is `study` in [passes.js](passes.js): from 20 Nov 2026, both an e-reader session and an
-HSK pomodoro of 25 minutes. To change it, add a new dated line there rather than editing an old one, so
-earlier days keep counting as they did.
+**What a day needs** is `study` in [passes.js](passes.js): from 30 Dec 2026, a 25-minute session from any one
+of the four tools. To change it, add a new dated line there rather than editing an old one, so earlier days
+keep counting as they did.
 
-**Adding another tool** (e.g. Anki): add its name to `STUDY_TOOLS` in [passes.js](passes.js) and to the list in
-`submit_study` in [supabase/schema.sql](supabase/schema.sql), then re-run schema.sql.
+**Adding another tool:** add its name to `STUDY_TOOLS` in [passes.js](passes.js), to the list in
+`submit_study` in [supabase/schema.sql](supabase/schema.sql) and to `CHINESE_TOOLS` in
+[supabase/functions/notify/index.ts](supabase/functions/notify/index.ts) (for the 9pm reminder). Then add a new
+dated `study` line that includes it, re-run schema.sql and re-paste the notify function.
 
 ## The group photo camera
 
