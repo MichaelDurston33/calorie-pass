@@ -39,12 +39,13 @@ type Player = {
   workouts?: { date: string }[];
   checkins?: { date: string; kind: string }[];
 };
-const pomodoro = (p: Player, day: string, source: string) =>
-  (p.reading ?? []).some((r) => r.date === day && (r.source ?? "ereader") === source && r.minutes >= 25);
+const pomodoro = (p: Player, day: string, source: string, minutes = 25) =>
+  (p.reading ?? []).some((r) => r.date === day && (r.source ?? "ereader") === source && r.minutes >= minutes);
 
-// From 30 Dec 2026 Michael's Chinese pass needs one pomodoro a day from any of
-// these tools, whichever he likes. Keep in step with `study` in passes.js.
-const CHINESE_TOOLS = ["ereader", "hsk", "anki", "shadowing"];
+// From 30 Dec 2026 Michael's Chinese pass needs one session a day from any of
+// these tools, whichever he likes, of at least this many minutes (shadowing
+// sessions are only 6). Keep in step with `study` in passes.js.
+const CHINESE_TOOLS: Record<string, number> = { ereader: 25, hsk: 25, anki: 25, shadowing: 6 };
 
 // From 29 Dec 2026 Michael's Protein pass needs at least 125 g of protein a day
 // (145 g, less 20 g of leeway). Keep in step with `protein` in passes.js.
@@ -54,7 +55,10 @@ const proteinSoFar = (p: Player, day: string) => (p.logs ?? []).find((l) => l.da
 
 const EVENING: Record<string, { missing: (p: Player, day: string) => boolean; text: string | ((p: Player, day: string) => string) }[]> = {
   Michael: [
-    { missing: (p, d) => !CHINESE_TOOLS.some((tool) => pomodoro(p, d, tool)), text: "📚 a Chinese pomodoro (reading, HSK, Anki or shadowing)" },
+    {
+      missing: (p, d) => !Object.entries(CHINESE_TOOLS).some(([tool, minutes]) => pomodoro(p, d, tool, minutes)),
+      text: "📚 some Chinese (a reading, HSK or Anki pomodoro, or shadowing)",
+    },
     {
       missing: (p, d) => d >= PROTEIN_FROM && (proteinSoFar(p, d) ?? 0) < PROTEIN_NEEDS,
       text: (p, d) => {

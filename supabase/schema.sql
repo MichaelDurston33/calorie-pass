@@ -411,10 +411,13 @@ begin
     raise exception 'Unknown player';
   end if;
 
-  -- A resend within 20 minutes isn't a new pomodoro (see submit_reading).
+  -- A resend isn't a new pomodoro (see submit_reading). Two real sessions of
+  -- p_minutes finish at least p_minutes apart, so the window is a minute
+  -- shorter than the session, up to 20 minutes: 20 for a 25-minute pomodoro,
+  -- 5 for a 6-minute shadowing session, so two of those in a row both count.
   if not exists (select 1 from reading_sessions
                  where player_id = p_player_id and source = v_source and minutes = p_minutes
-                   and created_at > now() - interval '20 minutes') then
+                   and created_at > now() - make_interval(mins => greatest(1, least(20, p_minutes - 1)))) then
     insert into reading_sessions (player_id, session_date, minutes, source)
     values (p_player_id, p_date, p_minutes, v_source);
   end if;

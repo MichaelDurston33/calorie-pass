@@ -69,7 +69,8 @@ What counts as a day depends on the pass (`passDays`):
   It banks pomodoros beyond each tool's one a day, and fills a past day's missing pomodoros from the bank,
   but only when every missing tool has one. Bank-filled days carry `banked: [tool]` and count as full days.
   Because a resend must not bank a fake pomodoro, `submit_reading` and `submit_study` ignore a session with
-  the same source and minutes as one recorded in the last 20 minutes.
+  the same source and minutes as one recorded in the last 20 minutes (`submit_study`: a minute less than
+  `p_minutes`, up to 20, so back-to-back 6-minute shadowing sessions both count).
 - **A workout pass** (`workout: true` in `passes.js`, Abbie's Lift weights) counts each day with a row in
   `workouts` (`{ date, reps }`, one per player per day). Unlike the other kinds, it's logged on the site itself:
   the owner's lane has a reps box (`renderWorkoutForm`) that calls `submit_workout` for today or yesterday.
@@ -87,8 +88,8 @@ What counts as a day depends on the pass (`passDays`):
   shadowing) is happy with a pomodoro from any one of its tools (`anyOneOn`). `studyOn` returns the choices,
   so code that lists what a day needed must check `anyOneOn` first. In `studyRun`, the day's first
   pomodoro counts, and every other one is banked under its own tool. A missed past day takes one from
-  whichever of its tools has most banked. The `notify` evening reminder's `CHINESE_TOOLS` must list
-  the same tools.
+  whichever of its tools has most banked. Shadowing counts from 6 minutes, the others from 25. The
+  `notify` evening reminder's `CHINESE_TOOLS` must list the same tools and minutes.
 - **Checklist:** `checklist` on a study pass (`renderChecklist`) lists today's items, each ticked once any of
   its `tools` has a pomodoro today. It's display only and never affects the streak, so it isn't dated.
 

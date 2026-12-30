@@ -18,8 +18,9 @@ is one Supabase Edge Function, for group photos.
 - **Bee Jim Hardcore Mode:** once you've both opted in, it's on for 7 days, starting that day.
   Logging more than your goal during it also sends your streak back to 0. It only affects calorie passes.
 - **Michael's Chinese pass:** a second timeline on Michael's card (📚 Chinese), with its own streak, separate
-  from his calories. **From 30 Dec 2026, any one 25-minute pomodoro a day will do**, from whichever tool he
-  likes: 📖 the e-reader, 📝 HSK, 🃏 Anki or 🗣️ the shadowing app. The timeline has today's checklist:
+  from his calories. **From 30 Dec 2026, any one session a day will do**, from whichever tool he likes: a
+  25-minute pomodoro from 📖 the e-reader, 📝 HSK or 🃏 Anki, or a 6-minute session in 🗣️ the shadowing
+  app. The timeline has today's checklist:
   🃏 Flashcards, 📖 Reading or HSK pomodoro, and 🗣️ Shadowing. Each item ticks itself off as that tool's
   pomodoro comes in, and the heading says "✓ Streak safe today" once any one is done. Before that: from
   8 Dec to 29 Dec a 🎲 picked reading or HSK each day (worked out from the date, so the same on every
@@ -140,19 +141,22 @@ apikey: <the publishable key from config.js>
 
   Any other name gives `{ "message": "Unknown study tool: ..." }`, so a typo can't quietly send sessions
   that never count.
-- Send **one request per finished session** (a 25-minute pomodoro), not a running total for the day.
-  Each request is one session, and every one of 25 minutes or more is a pomodoro (extras go in the bank). For
-  Anki, that means one request each time another 25 minutes of reviewing is done.
-- `p_date`, `p_minutes`, sending twice and the errors all work as they do for the e-reader.
+- Send **one request per finished session**, not a running total for the day. Each request is one
+  session, and every one long enough is a pomodoro (extras go in the bank). Long enough is 25 minutes, or
+  6 for shadowing, whose sessions are 6 minutes long. For Anki, that means one request each time another
+  25 minutes of reviewing is done.
+- `p_date`, `p_minutes` and the errors work as they do for the e-reader. Sending twice is harmless too: the
+  same length sent again soon after counts as a resend and is ignored. "Soon" is a minute less than the
+  session, up to 20 minutes (5 minutes for a 6-minute session).
 - Success is HTTP 200 with `{ "date": ..., "source": "anki", "minutes": ... }` (that day's longest session
   from that tool).
 
-**What a day needs** is `study` in [passes.js](passes.js): from 30 Dec 2026, a 25-minute session from any one
-of the four tools. To change it, add a new dated line there rather than editing an old one, so earlier days
-keep counting as they did.
+**What a day needs** is `study` in [passes.js](passes.js): from 30 Dec 2026, a session from any one of the
+four tools (25 minutes, or 6 for shadowing). To change it, add a new dated line there rather than editing an
+old one, so earlier days keep counting as they did.
 
 **Adding another tool:** add its name to `STUDY_TOOLS` in [passes.js](passes.js), to the list in
-`submit_study` in [supabase/schema.sql](supabase/schema.sql) and to `CHINESE_TOOLS` in
+`submit_study` in [supabase/schema.sql](supabase/schema.sql) and to `CHINESE_TOOLS` (with its minutes) in
 [supabase/functions/notify/index.ts](supabase/functions/notify/index.ts) (for the 9pm reminder). Then add a new
 dated `study` line that includes it, re-run schema.sql and re-paste the notify function.
 

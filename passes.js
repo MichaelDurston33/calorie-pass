@@ -204,8 +204,10 @@ export const PASSES = {
         { from: "2026-12-08", pick: { ereader: 25, hsk: 25 } },
         // From 30 Dec 2026 Michael chooses: one 25-minute pomodoro from any of
         // these does, Anki and the shadowing app included. A second goes in
-        // the bank, whichever tool it's from.
-        { from: "2026-12-30", any: { ereader: 25, hsk: 25, anki: 25, shadowing: 25 } },
+        // the bank, whichever tool it's from. The shadowing app's sessions are
+        // 6 minutes long, so one of those counts too. (Shadowing was first set
+        // to 25 and changed to 6 on 30 Dec itself, so no earlier day changes.)
+        { from: "2026-12-30", any: { ereader: 25, hsk: 25, anki: 25, shadowing: 6 } },
       ],
       // Extra pomodoros from 21 Nov 2026 on are saved to cover a missed one.
       bank: { from: "2026-11-21" },
