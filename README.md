@@ -19,10 +19,12 @@ is one Supabase Edge Function, for group photos.
   Logging more than your goal during it also sends your streak back to 0. It only affects calorie passes.
 - **Michael's Chinese pass:** a second timeline on Michael's card (📚 Chinese), with its own streak, separate
   from his calories. **From 30 Dec 2026, any one 25-minute pomodoro a day will do**, from whichever tool he
-  likes: 📖 the e-reader, 📝 HSK, 🃏 Anki or 🗣️ the shadowing app. Until one's done, the card shows "Any one
-  today", and then which it was. Before that: from 8 Dec to 29 Dec a 🎲 picked reading or HSK each day (worked
-  out from the date, so the same on every device) and only that one counted; from 20 Nov to 7 Dec each day
-  needed both; from 11 Nov, the e-reader session alone.
+  likes: 📖 the e-reader, 📝 HSK, 🃏 Anki or 🗣️ the shadowing app. The timeline has today's checklist:
+  🃏 Flashcards, 📖 Reading or HSK pomodoro, and 🗣️ Shadowing. Each item ticks itself off as that tool's
+  pomodoro comes in, and the heading says "✓ Streak safe today" once any one is done. Before that: from
+  8 Dec to 29 Dec a 🎲 picked reading or HSK each day (worked out from the date, so the same on every
+  device) and only that one counted; from 20 Nov to 7 Dec each day needed both; from 11 Nov, the e-reader
+  session alone.
   Its prizes: £100 at day 7 of a streak, then another £100 every 14 days after that (days 21, 35, 49, ...),
   and a trip to China at day 100. It has its own streak freezes too.
 - **Pomodoro bank (Chinese pass, from 21 Nov 2026):** every extra pomodoro done on a day (a second reading

@@ -89,6 +89,8 @@ What counts as a day depends on the pass (`passDays`):
   pomodoro counts, and every other one is banked under its own tool. A missed past day takes one from
   whichever of its tools has most banked. The `notify` evening reminder's `CHINESE_TOOLS` must list
   the same tools.
+- **Checklist:** `checklist` on a study pass (`renderChecklist`) lists today's items, each ticked once any of
+  its `tools` has a pomodoro today. It's display only and never affects the streak, so it isn't dated.
 
 Tokens are worked out as:
 - **tokens left** = earned (from `playStreak`, including any `gift`) − the sum of `token_spends.tokens` over the

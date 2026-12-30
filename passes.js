@@ -36,6 +36,10 @@
 //   later day missing that tool's pomodoro uses a saved one automatically (and
 //   counts as a full day). It's used before any streak freeze, and stays after
 //   a reset.
+// - `checklist` shows a study pass's day as a list to tick off, each item
+//   ticking itself once any of its `tools` has sent a pomodoro that day:
+//     checklist: [{ label: "Shadowing", icon: "🗣️", tools: ["shadowing"] }]
+//   It only shows how the day is going; `study` still decides what counts.
 // `title` names a later pass, shown with its `emoji` above its timeline.
 //
 // One tier = one day of the pass's streak (see rules.js). A prize with
@@ -205,6 +209,13 @@ export const PASSES = {
       ],
       // Extra pomodoros from 21 Nov 2026 on are saved to cover a missed one.
       bank: { from: "2026-11-21" },
+      // Today's checklist on this timeline (from 30 Dec 2026). It's a guide to
+      // the day: the streak still needs just one pomodoro (see `study`).
+      checklist: [
+        { label: "Flashcards", icon: "🃏", tools: ["anki"] },
+        { label: "Reading or HSK pomodoro", icon: "📖", tools: ["ereader", "hsk"] },
+        { label: "Shadowing", icon: "🗣️", tools: ["shadowing"] },
+      ],
       // Dusty indigo, to sit beside the Drampa teal on the same beige card
       colors: {
         ink: "#33466b",

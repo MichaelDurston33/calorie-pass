@@ -1,5 +1,5 @@
 import { FREEZE_EVERY, PASSES, STUDY_TOOLS, TIMELINE_LENGTH } from "./passes.js";
-import { addDays, anyOneOn, goalOn, hardcorePeriodOn, isCaloriePass, netCalories, playPass, pomodoros, prizesAt, proteinNeededOn, stepKcal, studyDays, studyOn, studyRuleOn, tokensLeft, tokensUsed, unlocksAt } from "./rules.js";
+import { addDays, anyOneOn, goalOn, hardcorePeriodOn, isCaloriePass, netCalories, playPass, pomodoros, prizesAt, proteinNeededOn, stepKcal, studied, studyDays, studyOn, studyRuleOn, tokensLeft, tokensUsed, unlocksAt } from "./rules.js";
 import { $, callFunction, escapeHtml, fmtDay, rpc, today, worth } from "./util.js";
 import { initJournal, openEditor, openGroupMaker, renderJournal } from "./journal.js";
 import { initNotifications, renderNotifications } from "./notifications.js";
@@ -326,7 +326,12 @@ function renderPass(player, pass, day, first) {
         ? `<span class="today is-done">${escapeHtml(`${t.icon} ${t.done}${done > 1 ? ` ×${done}` : ""}`)}</span>`
         : `<span class="today">${escapeHtml(`${t.icon} ${t.todo}`)}</span>`;
     };
-    if (anyOne) {
+    if (pass.checklist) {
+      // The checklist below shows each thing; up here, just whether the streak's safe.
+      todayChips = studied(Object.fromEntries(needs), sessions, anyOne)
+        ? `<span class="today is-done">✓ Streak safe today</span>`
+        : `<span class="today">${anyOne ? "Any one keeps the streak" : "Not done today"}</span>`;
+    } else if (anyOne) {
       // Any one tool will do: once one's done, show what was; until then, the choice.
       const done = needs.filter(([tool, minutes]) => pomodoros(sessions[tool], minutes));
       const choices = `${needs.map(([tool, minutes]) => `a ${minutes}-minute ${toolInfo(tool).name}`).join(", ")} session`;
@@ -390,6 +395,7 @@ function renderPass(player, pass, day, first) {
       </header>
       ${pass.workout && isMe(player) ? renderWorkoutForm() : ""}
       ${pass.checkin && isMe(player) ? renderCheckin(player, pass, day) : ""}
+      ${pass.checklist ? renderChecklist(player, pass, day) : ""}
       <div class="timeline-wrap">
         <button class="scroll-btn" type="button" data-dir="-1" aria-label="Scroll back">‹</button>
         <div class="timeline"><ol class="tiers">${tiers.join("")}</ol></div>
@@ -413,6 +419,30 @@ function renderWorkoutForm() {
       <button type="submit">Log it</button>
       <p class="error workout-error"></p>
     </form>`;
+}
+
+// Today's checklist on a study pass (`checklist` in passes.js). Each item ticks
+// itself once any of its tools has sent a pomodoro today, so it fills in through
+// the day; nothing here is tapped. "HSK ×2" says which tool did it, and how many.
+function renderChecklist(player, pass, day) {
+  const sessions = studyDays(player).find((d) => d.date === day)?.sessions ?? {};
+  const minutesFor = Object.fromEntries(needsOn(pass, day));
+  const items = pass.checklist.map((item) => {
+    const done = item.tools
+      .map((tool) => [tool, pomodoros(sessions[tool], minutesFor[tool] ?? 25)])
+      .filter(([, count]) => count);
+    const count = done.reduce((n, [, c]) => n + c, 0);
+    const which = item.tools.length > 1 ? done.map(([tool]) => toolInfo(tool).name).join(" + ") : "";
+    const note = [which, count > 1 ? `×${count}` : ""].filter(Boolean).join(" ");
+    return `
+      <li${count ? ` class="done"` : ""}>
+        <span class="tick" role="img" aria-label="${count ? "Done" : "Not done yet"}">${count ? "✓" : ""}</span>
+        <span class="check-icon" aria-hidden="true">${escapeHtml(item.icon ?? "")}</span>
+        <span class="check-label">${escapeHtml(item.label)}</span>
+        ${note ? `<span class="check-note">${escapeHtml(note)}</span>` : ""}
+      </li>`;
+  });
+  return `<ul class="study-checklist" aria-label="Today">${items.join("")}</ul>`;
 }
 
 // Whether a check-in pass was ticked off on `date`.

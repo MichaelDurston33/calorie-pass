@@ -197,6 +197,48 @@ button:disabled { opacity: 0.6; }
 /* The pomodoro bank sits on its own line under today's progress. */
 .today.bank { display: block; }
 
+/* Today's checklist on a study pass: a row per item, each with a tick box that
+   fills in (in the pass's colour) once that item's been done. */
+.study-checklist {
+  display: grid;
+  gap: 5px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.study-checklist li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1.5px solid var(--pass-border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--pass-ink);
+  font-size: 0.9rem;
+}
+.study-checklist li.done {
+  border-color: color-mix(in srgb, var(--pass-node) 45%, #fff);
+  background: color-mix(in srgb, var(--pass-node) 12%, #fff);
+  font-weight: 600;
+}
+.study-checklist .tick {
+  flex: 0 0 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--pass-node);
+  border-radius: 6px;
+  background: #fff;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.study-checklist li.done .tick { background: var(--pass-node); }
+.study-checklist .check-label { flex: 1; }
+.study-checklist .check-note { font-size: 0.75rem; font-weight: 400; color: var(--muted); white-space: nowrap; }
+
 /* The reps box on your own workout pass: one row, in the pass's colours. */
 .workout-form {
   display: flex;
